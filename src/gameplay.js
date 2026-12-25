@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   bossDefeatFx,bossHeld,bossLook,bossPhaseFx,crops,DEFEAT_T,markChunk,RARE,RARECOL,RAREHOW,reduceMotion,RSEEDS,RSOIL,teleOutline,wev,
-  $,AC,addItem,ambBus,BADGES,FCLIP,HUMANFOE,FOLK,rigPlay,rigSet,rigUpdate,rigJoint,rigHold,rigPt,bestDrop,bestKill,BIO,biomeAt,boss,boxHits,BUFFS,burst,camera,camT,chests,
+  $,AC,addItem,altarHint,ambBus,ASK_FIRST,askNow,askOpen,askTick,BADGES,FCLIP,HUMANFOE,FOLK,rigPlay,rigSet,rigUpdate,rigJoint,rigHold,rigPt,bestDrop,bestKill,BIO,biomeAt,boss,boxHits,BUFFS,burst,camera,camT,chests,
   rumble,rumbleFade,rumbledNow,clamp,collide,consumeSel,countItem,crackerBoom,cursor,DASH_V,JUMP_CUT,JUMP_MINT,APEX_V,APEX_G,FALL_G,FALL_CAP,FFALL_G,FFALL_CAP,STEP_T,TAKE_T,defense,dormant,dropItem,dummy,edmg,ELEM,
   ELITE_LOOT,ELITE_TINT,TRAITS,traitOf,eclipseOn,migPick,EN,enemies,floatText,H,hasAcc,hasBadge,hasBuff,held,HERBCOL,HERBS,iconTex,idx,
   INKTINT,inNiceWin,isFest,invOpen,isNight,isOpaque,isSolid,ITEMS,keys,touch,lerp,lightAt,makeElite,markDirty,meta,
@@ -57,7 +57,7 @@ function tryPlace(it,tx,ty){if(!reachOK(tx,ty))return false;const i=idx(tx,ty);i
   if(t===T.PLATFORM){const nb=[[1,0],[-1,0],[0,-1]].some(([dx,dy])=>isSolid(tx+dx,ty+dy)||tileAt(tx+dx,ty+dy)===T.PLATFORM)||walls[i];if(!nb)return false;}
   setTile(tx,ty,t,0);if(t===T.CHEST)chests.set(i,new Array(20).fill(null));return true;}
 export function hurtEnemy(e,dmg,dir,kb=5,crit=false,elem=null){if(e.dying)return;if(e.folded){floatText(e.x,e.y+e.h,'Folded!','crit');return;}if(e.parent){e.flash=.12;return hurtEnemy(e.parent,dmg,dir,0,crit,elem);}
-  if(e.act==='phase'){if(!(e.tagT>0)){e.tagT=.5;floatText(e.x,e.y+e.h,'refolding','miss');}return;}if(bossHeld(e))return;
+  if(e.act==='phase'){if(!(e.tagT>0)){e.tagT=.5;floatText(e.x,e.y+e.h,'refolding','miss');}return;}if(e.act==='listen'&&!(e.tagT>0)){e.tagT=.8;floatText(e.x,e.y+e.h,'listening','miss');}if(bossHeld(e))return;
   if(e.burrow){floatText(e.x,e.y+.6,'dug in','miss');burst(e.x,e.y+.2,['#e3c77d','#c9a574'],5,3,{up:1});return;}
   const cracked=e.broke>worldClock;if(e.type==='scarab'&&!cracked&&e.act!=='open'&&dir===-e.face&&player.y<e.y+e.h-.3){dmg*=.15;kb*=.3;floatText(e.x,e.y+e.h+.4,'clink!','miss');tone(1400,1100,.07,'square',.06);}
   let tag=null;if(elem){if((e.weak||e.d.weak)===elem){dmg*=1.5;tag='weak';stat('weakhits');}else if((e.res||e.d.res)===elem){dmg*=.5;tag='res';}}if(e.st&&e.st.soak>0)dmg*=1.25;
@@ -66,7 +66,7 @@ export function hurtEnemy(e,dmg,dir,kb=5,crit=false,elem=null){if(e.dying)return
   floatText(e.x,e.y+e.h,crit?real+'!':real,crit?'crit':tag==='weak'?'weak':'');if(tag&&!(e.tagT>0)){e.tagT=1.2;floatText(e.x,e.y+e.h+.6,tag==='weak'?'weak!':'resist',tag==='weak'?'tag '+elem:'miss');}burst(e.x,e.y+e.h/2,e.d.col,5,4);emit('hit',e.x-dir*e.w*.3,e.y+e.h/2,{n:crit?9:5});SFX.hit();if(crit)rumble(.3,.25,70);else rumble(.15,0,40);shake(crit?.25:.1);hitPause(crit?.09:.04);e.hpShow=3;
   if(e.hp<=0)killEnemy(e);else if(elem&&tag!=='res')applyStatus(e,elem,real);}
 // a boss's last hit starts its defeat sequence (updateEnemies holds it for DEFEAT_T, then kills it for real and the loot drops)
-function killEnemy(e){if(e.d.boss&&!e.parent){if(!e.defeat){e.defeat=true;e.act='defeat';e.at=DEFEAT_T;e.hp=0;e.st=null;rumbleFade(.8,1,DEFEAT_T*1000);hitPause(.35);slowMo(.4);bossDefeatFx(e);return;}if(e.act==='defeat')return;}e.dying=.3;if(e.elite)slowMo(.3);stat('kills');bestKill(e);evKill(e);palEv('kill',e);rumble(.25,.2,80);hitPause(e.d.boss?.35:.07);SFX.brk();burst(e.x,e.y+e.h/2,e.d.col.concat(['#fbf8f0']),e.d.boss?80:22,e.d.boss?9:6,{grav:9,life:1.3});
+function killEnemy(e){if(e.d.boss&&!e.parent){if(!e.defeat){e.defeat=true;e.act='defeat';e.at=DEFEAT_T;e.hp=0;e.st=null;rumbleFade(.8,1,DEFEAT_T*1000);hitPause(.35);slowMo(.4);bossDefeatFx(e);return;}if(e.act==='defeat')return;}e.dying=.3;if(e.elite)slowMo(.3);stat('kills');bestKill(e);evKill(e);palEv('kill',e);if(e.asked)burst(e.x,e.y+.3,['#fff3c0','#fbf8f0','#f1c04f'],50,3,{grav:-1.5,life:2,bright:1});else{rumble(.25,.2,80);hitPause(e.d.boss?.35:.07);SFX.brk();burst(e.x,e.y+e.h/2,e.d.col.concat(['#fbf8f0']),e.d.boss?80:22,e.d.boss?9:6,{grav:9,life:1.3});}
   const[c0,c1]=e.d.coins;const coins=Math.round(randi(c0,c1)*(hasBadge('money')?1.5:1)*(e.elite?3:1)*(e.awake?1.5:1));if(!e.parent&&!e.d.boss){if(hasBadge('heartf')&&Math.random()<.22)dropItem('hpheart',1,e.x,e.y+e.h/2);if(hasBadge('flowerf')&&Math.random()<.22)dropItem('mpstar',1,e.x,e.y+e.h/2);}dropItem('coin',e.inked?coins*2:coins,e.x,e.y+e.h/2);if(e.inked||e.type==='wraith'){if(Math.random()<.5)dropItem('moonink',randi(1,e.type==='wraith'?3:2),e.x,e.y+e.h/2);if(e.inked&&Math.random()<.05)dropItem('seed_moon',1,e.x,e.y+e.h/2);}else if(isNight()&&!e.d.boss&&!e.parent&&Math.random()<.04)dropItem('moonink',1,e.x,e.y+e.h/2);for(const[id,a,b,p]of e.d.drops)if(Math.random()<(e.elite?Math.min(1,p*2):p)){const n=randi(a,b)+(e.elite?1:0);dropItem(id,n,e.x,e.y+e.h/2);bestDrop(e,id,n);}
   if(e.trait==='golden'){dropItem('coin',coins*4+randi(20,60),e.x,e.y+e.h/2);if(Math.random()<.35)dropItem('goldbar',1,e.x,e.y+e.h/2);burst(e.x,e.y+e.h/2,['#f1c04f','#fff3c0','#d4a02a'],30,6,{bright:1});}
   else if(e.trait==='inky'&&Math.random()<.7)dropItem('moonink',randi(1,3),e.x,e.y+e.h/2);
@@ -74,7 +74,7 @@ function killEnemy(e){if(e.d.boss&&!e.parent){if(!e.defeat){e.defeat=true;e.act=
   if(e.elite){dropItem(pick(ELITE_LOOT),1,e.x,e.y+e.h/2);stat('elites');if(e.awake&&Math.random()<.02)dropItem('pet_crease',1,e.x,e.y+e.h/2);}
   if(e.d.split)for(let k=0,n=e.elite?3:2;k<n;k++){const s=spawnEnemy(e.d.split,e.x+(k-(n-1)/2)*.5,e.y+.2);s.vx=(k-(n-1)/2)*5||rand(-2,2);s.vy=9;s.timer=rand(.5,1);}
   if(e.segs)e.segs.forEach(sg=>{if(!sg.dying){sg.dying=.35;burst(sg.x,sg.y+sg.h/2,e.d.col,14,6,{grav:6});}});
-  if(e.d.boss){questDone(e.d.quest);partnerCheer(2);playerCheer(1.6);setTimeout(()=>syncPartners(),1200);if(e.type==='king')stat('kings');else stat('k_'+e.type);setBoss(null);$('boss').hidden=true;toast(`${e.d.name} has been defeated!`,'gold');SFX.boom();shake(.6);}}
+  if(e.d.boss){questDone(e.d.quest);partnerCheer(2);playerCheer(1.6);setTimeout(()=>syncPartners(),1200);if(e.type==='king')stat('kings');else stat('k_'+e.type);setBoss(null);$('boss').hidden=true;if(e.asked)toast('The First Page lies down to rest.','gold');else{toast(`${e.d.name} has been defeated!`,'gold');SFX.boom();shake(.6);}}}
 export function stompNice(){const e=player.stompTarget;player.stompWin=0;player.stompTarget=null;if(!e||e.dying)return;hurtEnemy(e,14*(hasBadge('stomp')?2:1),player.face,3,true);stat('nices');floatText(e.x,e.y+e.h+.6,'NICE!','nice');SFX.nice();player.vy=Math.max(player.vy,17);player.jumpCut=true;player.jumpT=0;}
 function steam(x,y){burst(x,y,['#fbf8f0','#dfe6ea','#c9d4da'],10,2.5,{grav:-3,life:.8});SFX.sizzle();}
 // statuses from typed damage. Enemies keep them in e.st, the player in player.st (seconds left). Bosses shrug them off twice as fast.
@@ -413,7 +413,7 @@ function rebuildCamp(c){const{x0,L}=c;const st=(x,y,t,m=0)=>setTile(x,y,t,m);
   st(x0+3,L+1,T.TABLE);st(x0+4,L+1,T.CHAIR);st(x0+6,L+3,T.TORCH);st(x0+7,L+1,T.BENCH);setTile(c.sx,c.sy,T.SIGN,1);c.done=true;
   popUp();SFX.nice();toast('Camp rebuilt! It is now a signpost for fast travel, and a home for a new townsperson.','gold');stat('camps');}
 export function travelTo(x,y){const p=player;p.x=x+.5;p.y=y;p.vx=p.vy=0;hook.state=0;camT.x=p.x;camT.y=p.y+1;burst(p.x,p.y+1,['#fbf8f0','#f1c04f'],30,6,{grav:0});popUp();SFX.nice();setInv(false);}
-function interact(){const tx=Math.floor(mouse.wx),ty=Math.floor(mouse.wy);
+function interact(){if(askNow())return;const tx=Math.floor(mouse.wx),ty=Math.floor(mouse.wy);
   {const n=npcs.find(n=>Math.abs(mouse.wx-n.x)<.8&&mouse.wy>n.y-.2&&mouse.wy<n.y+2);if(n){if(Math.abs(n.x-player.x)<6)talkTo(n);else toast(`Get closer to talk to the ${NPCDEF[n.type].name}.`);return;}}
   if(!reachOK(tx,ty,6.5))return;const i=idx(tx,ty),t=tileAt(tx,ty);
   if(t===T.PEEL){peelAt(tx,ty);return;}
@@ -427,7 +427,7 @@ function interact(){const tx=Math.floor(mouse.wx),ty=Math.floor(mouse.wy);
   if(t===T.SEAM||t===T.RIP||t===T.CREASE){trickAt(t,tx,ty);return;}
   if(t===T.SIGN){signAt(tx,ty);return;}
   if(t===T.MURAL){readMural(tx,ty);SFX.rustle(.2,.5);return;}
-  if(t===T.ALTAR){toast('"Five small flames upon the stones, beneath a moon of ink, will wake the one who was unfolded."');SFX.pick();return;}
+  if(t===T.ALTAR){toast('"Five small flames upon the stones, beneath a moon of ink, will wake the one who was unfolded."');altarHint();SFX.pick();return;}
   if(t===T.DOOR){const top=meta[i]&2;const oy=top?ty-1:ty+1;const open=!(meta[i]&1);if(!open&&(entityIn(tx,ty)||entityIn(tx,oy))){return;}const nm=open?1:0;setTile(tx,ty,T.DOOR,(meta[i]&2)|nm);if(tileAt(tx,oy)===T.DOOR)setTile(tx,oy,T.DOOR,(meta[idx(tx,oy)]&2)|nm);SFX.door();return;}
   if(t===T.CHEST){if(!chests.has(i))chests.set(i,new Array(20).fill(null));if(!(meta[i]&4)){meta[i]|=4;if(chests.get(i).some(Boolean))stat('chests');}loreChest(i);openSide('chest',i);SFX.door();return;}
   if(t===T.CROP){const m=meta[i],ct=Math.min(4,m>>2);if((m&3)>=2){dropItem(HERBS[ct][0],randi(1,2)*(isFest('fall')?2:1),tx+.5,ty+.5);if(Math.random()<.6)dropItem(SEEDIDS[ct],randi(1,2),tx+.5,ty+.5);setTile(tx,ty,T.CROP,ct*4);stat('harvests');SFX.pick();burst(tx+.5,ty+.5,[HERBCOL[ct],'#86d15f'],8,3);}else toast(dormant(i,ct)?`${HERBS[ct][1]} rests outdoors in winter. Grow it under placed background walls.`:`${HERBS[ct][1]} is still growing.`);return;}
@@ -619,7 +619,7 @@ function airHit(s,e){const p=player;if((p.airHits=(p.airHits||0)+1)<=4)p.vy=Math
 // boss phases: at 50% and 25% life a boss tears open, holds still (immune) while it refolds, then fights with new or harder attacks
 const PHASE_MSG={mainspring:['The Mainspring winds itself tighter!','The Mainspring\'s spring snaps loose!'],bookmoth:['The Bookmoth shakes loose a cloud of ink dust!','The Bookmoth tears its own pages into a storm!'],starfold:['The Starfold learns to fold the sky!','The Starfold tears open and stars pour out!'],pulper:['The Pulper shifts into a higher gear!','The Pulper\'s hopper bursts open!'],nib:['The Grand Nib dips itself in fresh ink!','The Grand Nib splits along its slit!'],king:['The King Slime swells with rage!','The King Slime splits at the seams!'],crane:['The Great Crane refolds its wings!','The Great Crane tears into a paper storm!'],
   lev:['The Inkwell Leviathan churns the ink!','The Leviathan comes unbound!'],folio:['The Charred Folio turns to a new chapter!','The Folio\'s last pages catch fire!'],unfolded:['The Unfolded creases sharply!','The Unfolded tears itself open!']};
-function bossPhase(e,ph){e.phase=ph;e.act='phase';e.at=1.3;e.stun=0;SFX.tear();rumble(.6,1,400);shake(.45);hitPause(.15);burst(e.x,e.y+e.h/2,e.d.col.concat(['#fbf8f0','#e9dcc0']),40,8,{grav:6,life:1.2});
+export function bossPhase(e,ph){e.phase=ph;e.act='phase';e.at=1.3;e.stun=0;SFX.tear();rumble(.6,1,400);shake(.45);hitPause(.15);burst(e.x,e.y+e.h/2,e.d.col.concat(['#fbf8f0','#e9dcc0']),40,8,{grav:6,life:1.2});
   bossPhaseFx(e,ph);const m=PHASE_MSG[e.type];if(m)toast(m[ph-1],'bad');const bb=$('boss');bb.classList.remove('p1','p2');bb.classList.add('p'+ph);}
 function bossRefold(e){const p=player,ph=e.phase;e.act=null;e.cd=.6;e.at=0;SFX.refold();shake(.3);const cy=e.y+e.h/2;for(let k=0;k<24;k++){const a=k/24*Math.PI*2;burst(e.x+Math.cos(a)*e.w*.6,cy+Math.sin(a)*e.h*.6,['#fbf8f0','#fff3c0'],1,2,{grav:0,life:.5,bright:1});}
   const dx=p.x-e.x;if(!p.dead&&Math.abs(dx)<e.w/2+3&&Math.abs(p.y+.9-cy)<e.h/2+3){p.vx=(dx>=0?1:-1)*12;p.vy=9;}
@@ -718,7 +718,7 @@ function tickFuses(dt){for(let i=fuses.length-1;i>=0;i--){const f=fuses[i];f.t-=
   if(f.t>0)continue;fuses.splice(i,1);const r=3.6;burst(f.x,f.y,['#ff8a3d','#ffd66b','#d4483b','#fbf8f0'],40,9,{bright:1});SFX.boom();shake(.4);
   if(!player.dead&&Math.hypot(player.x-f.x,player.y+.9-f.y)<r)hurtPlayer(f.dmg,f.x,f.src,'fire');}}
 export function updateEnemies(dt){const p=player;tickFuses(dt);for(let i=enemies.length-1;i>=0;i--){const e=enemies[i],d=e.d;
-  e.tele=e.warn=false;if(e.dying){teleOutline(e.mesh,false);if(e.bar)e.bar.forEach(b=>b.visible=false);if(e.mark)e.mark.visible=false;if(e.star)e.star.visible=false;if(e.tmark)e.tmark.visible=false;if(e.thread)e.thread.visible=false;e.dying-=dt;e.mesh.rotation.z+=dt*14;e.mesh.scale.multiplyScalar(Math.pow(.02,dt));if(e.dying<=0){removeEnemy(e);enemies.splice(i,1);}continue;}
+  e.tele=e.warn=false;if(e.dying){teleOutline(e.mesh,false);if(e.bar)e.bar.forEach(b=>b.visible=false);if(e.mark)e.mark.visible=false;if(e.star)e.star.visible=false;if(e.tmark)e.tmark.visible=false;if(e.thread)e.thread.visible=false;e.dying-=dt;if(!e.asked)e.mesh.rotation.z+=dt*14;e.mesh.scale.multiplyScalar(Math.pow(.02,dt));if(e.dying<=0){removeEnemy(e);enemies.splice(i,1);}continue;}
   e.t+=dt;e.flash=Math.max(0,e.flash-dt);e.hitCD-=dt;e.tagT=(e.tagT||0)-dt;if(e.st){tickStatus(e,dt);if(e.dying)continue;}const dx=p.x-e.x,dy=(p.y+.9)-(e.y+e.h/2),dist=Math.hypot(dx,dy);const toward=dx>0?1:-1;const night=isNight();
   if(d.boss&&!e.parent&&dist>60&&d.fly){e.x=p.x+rand(-10,10);e.y=p.y+12;e.vx=e.vy=0;if(e.segs)e.segs.forEach(sg=>{sg.x=e.x;sg.y=e.y;});}
   if(dist>75&&!d.boss&&!e.parent){removeEnemy(e);enemies.splice(i,1);continue;}
@@ -727,6 +727,7 @@ export function updateEnemies(dt){const p=player;tickFuses(dt);for(let i=enemies
   // arrival and defeat: the boss holds still; at the end of its defeat it is killed for real
   if(e.act==='intro'||e.act==='defeat'){e.at-=dt;e.vx*=Math.pow(.02,dt);if(d.fly||d.noclip)e.vy*=Math.pow(.05,dt);else e.vy-=40*dt;if(e.at<=0){if(e.act==='defeat'){e.act=null;killEnemy(e);}else{e.act=null;e.cd=.8;}}}
   else if(e.act==='phase'){e.at-=dt;e.tele=e.warn=true;e.vx*=Math.pow(.02,dt);if(d.fly||d.noclip)e.vy*=Math.pow(.02,dt);else e.vy-=40*dt;if(Math.random()<dt*30)burst(e.x+rand(-e.w/2,e.w/2),e.y+rand(0,e.h),d.col.concat(['#fbf8f0']),1,4,{grav:6,life:.8});if(e.at<=0)bossRefold(e);}
+  else if(e.act==='listen')askTick(e,dt);
   else if(e.stun>0){e.stun-=dt;e.vx*=Math.pow(.02,dt);if(d.fly||d.noclip)e.vy*=Math.pow(.02,dt);else e.vy-=40*dt;if(Math.random()<dt*6)burst(e.x,e.y+e.h+.2,['#fff3c0','#ffe58a'],1,1,{grav:0,life:.5,bright:1});}
   else if(d.slimy){e.vy-=(d.boss?40:40)*dt;if(e.onGround){e.vx*=Math.pow(.001,dt);e.timer-=dt;if(e.timer<=0){const dir=chase?toward:(Math.random()<.5?-1:1);e.face=dir;if(d.boss){const ph=e.phase||0;e.hops=(e.hops||0)+1;if(ph>=2&&e.hops%3===0){e.big=true;e.vx=clamp(dx/1.3,-16,16);e.vy=26;SFX.jump();}else{e.vx=dir*rand(5,8)*(ph?1.25:1);e.vy=rand(14,20);}e.timer=ph?rand(.6,1.1):rand(.9,1.6);}else{e.vx=dir*rand(2.5,4.5);e.vy=rand(10,14);e.timer=rand(.8,2);}}}
       if(d.boss){if(dist>45&&e.onGround){e.x=p.x+rand(-6,6);e.y=Math.min(H-8,p.y+18);e.vy=0;burst(e.x,e.y,d.col,20,5);}if((e.phase||0)>=2&&(e.hops+1)%3===0&&e.onGround&&e.timer<1){e.tele=e.warn=true;if(Math.random()<dt*20)burst(e.x+rand(-2,2),e.y,d.col,1,3,{up:2});}
@@ -776,13 +777,13 @@ export function updateEnemies(dt){const p=player;tickFuses(dt);for(let i=enemies
     const want=Math.atan2((p.y+1)-(e.y+e.h/2),p.x-e.x);let cur=e.ang||0,dd=want-cur;while(dd>Math.PI)dd-=Math.PI*2;while(dd<-Math.PI)dd+=Math.PI*2;const turn=e.act==='lunge'?.6:2.4;cur+=clamp(dd,-turn*dt,turn*dt);e.ang=cur;e.vx=Math.cos(cur)*sp;e.vy=Math.sin(cur)*sp;e.face=1;
     let px=e.x,py=e.y+e.h/2;for(const sg of e.segs){if(sg.dying)continue;const sx=sg.x,sy=sg.y+sg.h/2,ddx=px-sx,ddy=py-sy,dl=Math.hypot(ddx,ddy)||1;if(dl>1.25){sg.x=px-ddx/dl*1.25;sg.y=py-ddy/dl*1.25-sg.h/2;}sg.ang=Math.atan2(ddy,ddx);sg.face=1;px=sg.x;py=sg.y+sg.h/2;}
     if(TP[tileAt(Math.floor(e.x),Math.floor(e.y+1))].liq&&Math.random()<dt*10)burst(e.x,e.y+1,['#a894d0','#fbf8f0'],1,1,{grav:-3,life:.5});}
-  else if(e.type==='unfolded'){const ph=e.phase||0,enr=ph>=1;e.vy-=48*dt;e.cd=(e.cd??2.5)-dt;
+  else if(e.type==='unfolded'){const ph=e.phase||0,enr=ph>=1;e.vy-=48*dt;e.cd=(e.cd??2.5)-dt;e.askT=(e.askT??ASK_FIRST)-dt;
     if(e.act==='wind'){e.at-=dt;e.vx*=Math.pow(.001,dt);e.tele=e.warn=true;e.face=toward;if(e.at<=0){e.act='leap';e.vx=toward*Math.min(12,Math.abs(dx)*1.1+3);e.vy=19;SFX.jump();}}
     else if(e.act==='leap'){if(e.onGround&&e.vy<=0){e.act=null;e.cd=enr?1.6:2.4;shake(.5);SFX.boom();burst(e.x,e.y,['#e9dcc0','#fbf8f0'],30,7,{up:1});if(p.onGround&&Math.abs(dx)<7&&Math.abs(dy)<3)hurtPlayer(d.dmg,e.x,e,d.elem);const n=enr?12:8;for(let k=0;k<n;k++){const a=Math.PI*(k+.5)/n;fireProj('page',e.x,e.y+1,Math.cos(a)*9,Math.sin(a)*9,30,{hostile:true});}}}
     else if(e.act==='fold'){e.at-=dt;e.vx*=Math.pow(.01,dt);e.hp=Math.min(e.max,e.hp+dt*25);if(e.at<=0){e.act=null;e.cd=2;e.folded=false;for(let k=0;k<16;k++){const a=k/16*Math.PI*2;fireProj('page',e.x,e.y+2.3,Math.cos(a)*10,Math.sin(a)*10,30,{hostile:true});}SFX.boom();}}
     else if(e.act==='volley'){e.at-=dt;e.vx*=Math.pow(.01,dt);if(e.at<=0){e.shots--;e.at=.28;const l=Math.hypot(dx,dy)||1;fireProj('page',e.x+e.face,e.y+3.4,dx/l*13,dy/l*13,30,{hostile:true});SFX.swing();if(e.shots<=0){e.act=null;e.cd=enr?1.4:2.2;}}}
     else if(e.act==='shred'){e.at-=dt;e.vx*=Math.pow(.001,dt);e.tele=e.warn=true;if(e.at<=0){const gap=randi(0,4);for(const s of[-1,1])for(let k=0;k<7;k++){if(k===gap||k===gap+1)continue;fireProj('page',p.x+s*16,p.y+.3+k*.85,-s*9,0,30,{hostile:true});}SFX.tear();shake(.3);e.act=null;e.cd=1.8;}}
-    else{e.face=toward;e.vx+=(toward*2.6-e.vx)*Math.min(1,dt*3);if(e.hitWall&&e.onGround)e.vy=14;if(e.cd<=0&&e.onGround){const r=Math.random(),sh=ph>=2?.25:0;if(r<sh){e.act='shred';e.at=.9;toast('The Unfolded shreds the page! Find the gap.');}else if(enr&&!e.didFold&&r<sh+.3){e.act='fold';e.at=2.2;e.folded=true;e.didFold=true;setTimeout(()=>{if(e)e.didFold=false;},15000);}else if(r<sh+.6){e.act='wind';e.at=.7;}else{e.act='volley';e.shots=enr?7:5;e.at=.4;e.tele=e.warn=true;}}}
+    else{e.face=toward;e.vx+=(toward*2.6-e.vx)*Math.min(1,dt*3);if(e.hitWall&&e.onGround)e.vy=14;if(e.cd<=0&&e.onGround&&!askOpen(e)){const r=Math.random(),sh=ph>=2?.25:0;if(r<sh){e.act='shred';e.at=.9;toast('The Unfolded shreds the page! Find the gap.');}else if(enr&&!e.didFold&&r<sh+.3){e.act='fold';e.at=2.2;e.folded=true;e.didFold=true;setTimeout(()=>{if(e)e.didFold=false;},15000);}else if(r<sh+.6){e.act='wind';e.at=.7;}else{e.act='volley';e.shots=enr?7:5;e.at=.4;e.tele=e.warn=true;}}}
     if(e.folded){e.mesh.scale.set(1.2,.25,1);}}
   else if(e.type==='folio'){const ph=e.phase||0,enr=ph>=1;e.cd=(e.cd??2.5)-dt;const tx=p.x+Math.sin(e.t*.6)*10,ty=p.y+8+Math.sin(e.t*1.1)*2;e.vx+=((tx-e.x)*1.6-e.vx*1.4)*dt;e.vy+=((ty-(e.y+e.h/2))*1.6-e.vy*1.4)*dt;e.face=toward;
     if(Math.random()<dt*14)burst(e.x+rand(-2,2),e.y+e.h,['#ff8a3d','#ffd66b'],1,1,{grav:-4,life:.6,bright:1});

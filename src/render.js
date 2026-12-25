@@ -261,6 +261,8 @@ export function facePic(k,expr){const pl=k==='player';if(!pl&&!FOLK[k])return nu
 // Townsfolk looks (the human layers' o): their rigs wear these (rig.js), and SHEETS[k] is the still picture for portraits.
 // arm: the front arm angle they stand with (holding their tool), armB the back arm's.
 export const FOLK={
+  // Wren, the last Folder, only ever seen pressed into the page (asking.js): cream paper and ink lines, no colours of her own
+  wren:{skin:'#f4ecd8',hair:'#d9ccb4',tunic:'#efe3c8',pants:'#d9ccb4',boots:'#c9bda2',scarf:'#fbf8f0',arm:.1},
   guide:{skin:'#e8b88f',hair:'#7a4b2a',tunic:'#4f7fa6',pants:'#3b3552',boots:'#5a3a22',scarf:'#f1c04f',
     front:tt=>{tt.save();tt.translate(66,88);tt.rotate(-.3);rr(tt,-9,-12,18,22,2);fi(tt,'#f4f0e6',2);tt.strokeStyle='#d4483b';tt.lineWidth=1.5;tt.beginPath();tt.moveTo(-5,-4);tt.lineTo(0,2);tt.lineTo(5,-6);tt.stroke();tt.restore();},arm:-.9},
   painter:{skin:'#c98a60',hair:'#2a2130',tunic:'#f4f0e6',pants:'#3f6fa8',boots:'#3a2c22',

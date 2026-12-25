@@ -14,7 +14,7 @@ export const plain=s=>String(s||'').replace(/\{\w+\}/g,'').replace(/[*~]/g,'').r
 // voices: [base pitch Hz, wave, pitch spread]
 const VOICE={player:[250,'triangle',.25],merchant:[150,'square',.2],guide:[215,'triangle',.25],painter:[300,'sine',.4],nurse:[390,'sine',.25],
   tinkerer:[270,'square',.35],angler:[165,'triangle',.2],farmer:[185,'triangle',.3],scout:[330,'triangle',.3],curator:[135,'sine',.15],
-  traveler:[235,'square',.3],lumi:[640,'sine',.3],snip:[470,'square',.25],smudge:[380,'triangle',.45],ember:[560,'sawtooth',.2]};
+  traveler:[235,'square',.3],unfolded:[96,'sine',.12],wren:[345,'sine',.3],lumi:[640,'sine',.3],snip:[470,'square',.25],smudge:[380,'triangle',.45],ember:[560,'sawtooth',.2]};
 function blip(v,ch,em){const c=ch.toLowerCase().charCodeAt(0),f=v[0]*(1+(c*7%12)/12*v[2])*(em?1.22:1);tone(f,f*(em?1.1:.86),.07,v[1],v[1]==='sine'?.09:.045);}
 // emote mark drawn in the portrait's corner, so an expression reads even on faces without brows
 function emote(t,x,y,e){
@@ -26,6 +26,7 @@ function emote(t,x,y,e){
 const PICS={};
 function portrait(k,e){const key=k+':'+e;if(PICS[key])return PICS[key];const c=mk(96,96),t=c.getContext('2d');
   if(PARTNERS[k]){const s=SHEETS['p_'+k];if(s&&s.whole){const[x,y,z]=pBox(s);t.drawImage(s,x,y,z,z,4,6,88,88);}else if(s)t.drawImage(s,8,8,80,80,0,4,96,96);}
+  else if(k==='unfolded')t.drawImage(SHEETS.unfolded,78,0,144,144,0,2,96,96);
   else{const s=facePic(k,e==='neutral'?null:e);if(s&&s.whole){const[x,y,z]=headBox(s);t.drawImage(s,x,y,z,z,0,2,96,96);}else if(s)t.drawImage(s,12,8,76,76,0,2,96,96);}
   if(e!=='neutral')emote(t,80,18,e);return PICS[key]=c;}
 // a whole painted cut-out (rig.js root+all): a square around the head, the top of the figure, centred on it

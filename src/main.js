@@ -8,7 +8,7 @@ import {
   computeLightStrip,crops,fullMoon,updateBossFx,rareGrowChance,drawWarnMark,curBio,CW,dirty,drawMap,eliteMat,explored,fi,H,handlePad,hasNPC,hitStop,slowScale,feelIdle,
   inkMoon,invDirty,invOpen,isNight,lightDirty,bootSave,setBooted,updateChunks,loadWorld,lx0,lx1,makeSheet,mapOpen,markChunk,updateMap,updateOverlay,mapTouch,
   meta,mk,mouse,music,newWorld,nightsSeen,NPCDEF,NPCORDER,pickMusic,player,playerLook,playerRigKind,makeRig,rigReskin,buildRigSheets,SHEETS,poly,
-  popUp,pt,rand,refreshUI,renderer,renderQuests,reveal,revealT,rr,save,scene,setCurBio,setHitStop,
+  popUp,pt,syncPartners,rand,refreshUI,renderer,renderQuests,reveal,revealT,rr,save,scene,setCurBio,setHitStop,
   setInkMoon,setLightDirty,setLx0,setLx1,setMusic,setNightsSeen,setRevealT,setWorldClock,setWorldTime,
   SFX,shake,simLiquids,spawnFallingStar,spawnLogic,spriteMat,stat,state,surf,T,tiles,toast,tryMoveIn,
   renderFrame,updateAmbience,updateCamera,updateCoins,updateDynLights,updateEnemies,updateFishing,updateHouses,
@@ -34,7 +34,7 @@ function frame(now){requestAnimationFrame(frame);perfStart();const pf0=performan
   handlePad();updateTouch(dt);
   if(state==='play'&&!mapOpen){let gdt=dt;if(hitStop>0){setHitStop(hitStop-(dt));gdt=dt*.07;}else gdt=dt*slowScale(dt);const pt=worldTime;setWorldTime((worldTime+gdt*24/600)%24);if(pt<4.5&&worldTime>=4.5){angler.day++;newDay();evDawn();palEv('dawn');if(!player.dead)stat('nights');guideEv('dawn');}
     if(pt<4.5&&worldTime>=4.5&&inkMoon){setInkMoon(false);toast('The Ink Moon sets. You made it through!','gold');stat('inkmoons');fcount('moon');}
-    if(pt<19.5&&worldTime>=19.5){setNightsSeen(nightsSeen+1);if(nightsSeen>=2&&Math.random()<.2){setInkMoon(true);toast('The Ink Moon is rising… stay close to home.','bad');SFX.boom();shake(.3);}else if(fullMoon())toast('A full moon rises. Moon Lilies bloom tonight.');evDusk();}
+    if(pt<19.5&&worldTime>=19.5){setNightsSeen(nightsSeen+1);if(nightsSeen>=2&&Math.random()<.2){setInkMoon(true);toast('The Ink Moon is rising… stay close to home.','bad');SFX.boom();shake(.3);}else if(fullMoon())toast('A full moon rises. Moon Lilies bloom tonight.');evDusk();syncPartners();}
     updateEvents(dt,worldTime);updateWeather(dt);updateBossFx(dt);
     updatePlayer(gdt);updateGuide(dt);updateFishing(gdt);updateEnemies(gdt);updateNPC(gdt);updatePartner(gdt);updatePals(dt);updatePets(gdt);updatePickups(gdt);updateProjs(gdt);spawnLogic(gdt);updateTrail(gdt);
     liqT-=gdt;if(liqT<=0){liqT=.09;simLiquids();}ambient(gdt);seasonAmbient(gdt);bioT-=dt;if(bioT<=0){bioT=.6;const b=biomeAt(player.x,player.y);if(b!==curBio){if(!visited.has(b)){visited.add(b);chapterCard(b);if(!reduceMotion())popUp();}else if(curBio)toast(`Entered the ${BIONAME[b]}`);setCurBio(b);stat('v_'+b);}}

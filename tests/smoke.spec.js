@@ -269,13 +269,13 @@ test('a region save that can\'t be read is kept as a backup, not overwritten',as
   await expect(page.locator('.toast',{hasText:'could not be loaded'})).toBeVisible();
   await page.reload();
   await page.waitForFunction(async()=>(await import('/src/game.js')).booted);
-  // the failed load is reported to the console on purpose
-  page.errors=page.errors.filter(e=>!e.includes('Could not load the save'));
   const keys=await page.evaluate(()=>new Promise((ok,no)=>{const q=indexedDB.open('folded-frontier');q.onerror=no;q.onsuccess=()=>{const r=q.result.transaction('saves','readonly').objectStore('saves').getAllKeys();
     r.onsuccess=()=>{q.result.close();ok(r.result);};};}));
   const bk=keys.filter(k=>k.startsWith('folded-frontier-save-v1-backup-'));
   expect(bk.filter(k=>!k.includes(':r:')).length).toBe(1);
   expect(bk.filter(k=>k.includes(':r:')).length).toBeGreaterThan(3);
+  // the failed load is reported to the console on purpose; filtered last, since the message can arrive after the page has booted
+  page.errors=page.errors.filter(e=>!e.includes('Could not load the save'));
 });
 
 // New worlds are generated in a worker (src/genworker.js) with its own module hub (tools/vite-genhub.mjs), where every
@@ -722,6 +722,50 @@ test('paper tricks: seams tear, torn holes stitch and creases fold, only with th
   expect(r.flags).toEqual([1,1]);
   expect(r.saved.seam[0][2]).toBe(1);
   expect(r.saved.rip[0][2]).toBe(1);
+});
+
+test('the First Page can be asked to rest: it listens, needs the pages that answer it, and the ending is saved',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player;
+    // a flat stage, no wandering foes, and helpers that step the fight and the talk without waiting for frames
+    window.__fight=()=>{for(const e of g.enemies)g.removeEnemy(e);g.enemies.length=0;const e=g.spawnEnemy('unfolded',p.x+3,p.y+.1);e.act=null;e.cd=0;e.askT=0;e.vy=0;p.hp=p.max=400;return e;};
+    window.__open=e=>{e.act=null;e.cd=0;e.askT=0;for(let i=0;i<90&&e.act!=='listen';i++){if(e.act)e.act=null;e.cd=0;e.x=p.x+3;p.inv_t=1;g.updateEnemies(1/30);}return e.act;};
+    window.__talk=()=>{const said=[];for(let i=0;i<60&&(g.dlgBusy()||g.state==='talk');i++){g.updateDlg(1/30);const n=document.getElementById('dlgName').textContent;if(g.state==='talk'&&said.at(-1)!==n)said.push(n);g.dlgNext(true);}return said;};});
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),out={};let e=__fight();
+    // without the word it never listens
+    out.noWord=__open(e);
+    g.lore.f.ember=1;out.opens=__open(e);
+    // nothing hurts it while it listens, and it goes back to the fight if nobody asks
+    const hp=e.hp;g.hurtEnemy(e,500,1);out.held=e.hp===hp&&e.act==='listen';for(let i=0;i<220&&e.act==='listen';i++)g.updateEnemies(1/30);out.gaveUp=e.act!=='listen';
+    // asked without the page that answers: no progress, the fight goes on
+    __open(e);out.near=g.askNear();out.took=g.askNow();out.again=g.askNow();__talk();out.noAnswer=[e.asks,e.act,e.asked||false];
+    // each answer moves the fight on a phase
+    g.lore.f.l4=1;__open(e);g.askNow();out.first=__talk();out.p1=[e.asks,e.phase,e.act];
+    for(const k of['king','crane','lev','folio'])g.lore.f[k]=1;__open(e);g.askNow();__talk();out.p2=[e.asks,e.phase];
+    g.lore.f.l5=1;g.player.partners.push('lumi');__open(e);g.askNow();out.last=__talk();out.rest=[e.asked,e.act,g.lore.end,!!g.quests.unfolded];
+    out.loot=g.pickups.length;for(let i=0;i<200&&!g.quests.unfolded;i++)g.updateEnemies(1/30);
+    out.done=!!g.quests.unfolded;out.boss=!!g.boss;out.dropped=g.pickups.some(k=>k.id==='foldblade');
+    for(let i=0;i<120&&!g.isAwake();i++)g.updateAwaken(1/30);out.awake=g.isAwake();g.findLore('awake',true);out.page=g.loreRead('awake').includes('somebody to ask');g.clearDlg();
+    return out;});
+  expect(r.noWord).not.toBe('listen');expect(r.opens).toBe('listen');expect(r.held).toBe(true);expect(r.gaveUp).toBe(true);
+  expect([r.near,r.took,r.again]).toEqual([true,true,false]);expect(r.noAnswer).toEqual([0,null,false]);
+  expect(r.first).toEqual(['The First Page','You','The First Page']);expect(r.p1).toEqual([1,1,'phase']);expect(r.p2).toEqual([2,2]);
+  expect(r.last).toEqual(['The First Page','You','The First Page','Wren','Lumi','The First Page']);
+  expect(r.rest).toEqual([true,'defeat','asked',false]);
+  expect([r.done,r.boss,r.dropped,r.awake,r.page]).toEqual([true,false,true,true,true]);
+  // the ending comes back with the save, and a fought ending keeps its own page
+  await pauseGame(page);await page.click('#quitBtn');
+  const s=await page.evaluate(async()=>{const g=await import('/src/game.js');const d=await g.storedSave();g.loadWorld(d);const asked=g.lore.end;g.lore.end=undefined;return {asked,fought:g.loreRead('awake').includes('the First Page let go')};});
+  expect(s).toEqual({asked:'asked',fought:true});
+});
+
+test('Lumi joins at the first dusk',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  expect(await page.evaluate(async()=>{const g=await import('/src/game.js');const n=g.player.partners.length;g.setWorldTime(19.49);return n;})).toBe(0);
+  await page.waitForFunction(async()=>(await import('/src/game.js')).player.partner==='lumi');
+  await expect(page.locator('#dlgName')).toHaveText('Lumi');
 });
 
 test('the held weapon and the raised shield are pieces of the player rig',async({page})=>{

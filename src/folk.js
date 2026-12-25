@@ -2,7 +2,7 @@
 // newer townsfolk, and the Curator's museum. All of it is saved per world in `folk`.
 import {
   addItem,angler,BIO,BIONAME,checkAch,countItem,dropItem,icon,ITEMS,NPCDEF,npcs,pick,player,quests,
-  removeItem,renderQuests,setInvDirty,SFX,stat,surf,T,toast,townLevel,visited,W,palEv,season,worldDay,FISH,
+  lore,removeItem,renderQuests,setInvDirty,SFX,stat,surf,T,toast,townLevel,visited,W,palEv,season,worldDay,FISH,
 } from './game.js';
 
 // ================= folk =================
@@ -60,6 +60,7 @@ const MEMORY=[
   ['folio','nurse',()=>quests.folio,'{surprised}The *Charred Folio!* {happy}I saved some ointment for those scorch marks.'],
   ['folio','curator',()=>quests.folio,'{sad}The Charred Folio was the *oldest book* in the land. Could you bring me a page? {neutral}No? Fair.'],
   ['unfolded','*',()=>quests.unfolded,'{surprised}People say you solved the riddle of the ink shrine. The whole town is ~whispering~ about it.'],
+  ['asked','guide curator nurse',()=>lore.end==='asked','{surprised}You *asked* it? {neutral}All those years of holding the pages down, and nobody thought to ~ask~.'],
   ['awake','guide',()=>BIO.awake,'{surprised}The world *woke up* when The Unfolded fell. {neutral}The land has creased where one page pressed into another, and *Foilite* glints deep down. You will need an Emberite Pickaxe to cut it.'],
   ['awake2','merchant nurse scout',()=>BIO.awake,'{sad}Since the world woke up, everything out there is ~meaner~. {happy}Do be careful. And buy *potions.*'],
   ['stag','scout farmer',()=>countItem('stag')>0,'{surprised}Was that you bounding past on a *paper stag?* {happy}Very majestic. Mind the crops.'],

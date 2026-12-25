@@ -13,7 +13,7 @@ import {
 export let lore={f:{}};
 export const newLore=()=>({f:{},ch:[]});
 // kind: landmark, letter, mural, keeper (key = the boss's quest), partner (key = the partner), epilogue.
-// t title, x text, h hint while locked; partners also say their page (s) a little after they join.
+// t title, x text, xa the text instead when the First Page was asked to rest (asking.js, lore.end), h hint while locked; partners also say their page (s) a little after they join.
 export const LORE=[
   {k:'tree',kind:'landmark',t:'The Folded Tree',h:'A giant tree stands somewhere in the Paper Meadow.',
     x:'Carved into a root in tiny, careful letters: "The first fold. Everything else was folded around it. If this tree ever drops its leaves out of season, the paper is tired." Its leaves are falling now, whatever the season.'},
@@ -48,7 +48,8 @@ export const LORE=[
   {k:'folio',kind:'keeper',t:'Keeper: the Charred Folio',h:'Defeat the Charred Folio.',
     x:'The Folio held the instructions for every fold in the world, and burned when the underworld\'s creases tore open. One scorched line is still readable: "The First Page must never be flattened, only asked."'},
   {k:'unfolded',kind:'keeper',t:'The Unfolded',h:'Solve the riddle of the ink shrine.',
-    x:'The First Page itself, the one part of the sheet that never took a crease. It never hated the world; it only remembered being flat and wanted to rest. When it fell it let go of every seam at once, and the world did not fall apart. It began to fold itself.'},
+    x:'The First Page itself, the one part of the sheet that never took a crease. It never hated the world; it only remembered being flat and wanted to rest. When it fell it let go of every seam at once, and the world did not fall apart. It began to fold itself.',
+    xa:'The First Page itself, the one part of the sheet that never took a crease. It never hated the world; it only remembered being flat and wanted to rest. Nobody had ever asked it to let go. You did, and it lay down, and the world did not fall apart. It began to fold itself.'},
   {k:'lumi',kind:'partner',t:'Lumi remembers',h:PARTNERS.lumi.how,
     x:'Lumi was the Folders\' night-lantern, left burning in a cabin window so the dark would stay folded away. Wren used to talk to Lumi while she worked, about the paper getting tired.',
     s:['{surprised}I remember now! I was the Folders\' *night-lantern*.','{sad}Wren kept me in her window. She said the paper was getting ~tired~.']},
@@ -61,8 +62,9 @@ export const LORE=[
   {k:'ember',kind:'partner',t:'Ember remembers',h:PARTNERS.ember.how,
     x:'Ember is a spark that jumped from the Charred Folio as it burned. It still carries one word of the Folio\'s instructions: ask.',
     s:['{neutral}When the Folio burned, I jumped out with *one word* still in me.','{happy}The word is *ask*. I think it is for the First Page.']},
-  {k:'awake',kind:'epilogue',t:'Epilogue: the world folds itself',h:'Defeat The Unfolded.',
-    x:'A last note from Wren, tucked into your journal where no note was before: "If you are reading this, the First Page let go and the world is folding itself now: new creases, new shapes, Foilite shining where the paper was never pressed. It does not need Folders anymore. It needs someone to walk it. Go and see what it folds into."'},
+  {k:'awake',kind:'epilogue',t:'Epilogue: the world folds itself',h:'See the riddle of the ink shrine through.',
+    x:'A last note from Wren, tucked into your journal where no note was before: "If you are reading this, the First Page let go and the world is folding itself now: new creases, new shapes, Foilite shining where the paper was never pressed. It does not need Folders anymore. It needs someone to walk it. Go and see what it folds into."',
+    xa:'A last note from Wren, tucked into your journal where no note was before: "It is quiet in here now. The First Page is asleep, and I find I can hold this crease with one hand. All those years I wrote letters about how to keep it down, and it only wanted somebody to ask. The world folds itself now. It does not need Folders anymore. It needs someone to walk it. Go and see what it folds into. And say goodnight to Lumi for me."'},
 ];
 const LK=Object.fromEntries(LORE.map(l=>[l.k,l]));
 const KIND={landmark:'Landmarks',letter:'Wren\'s letters',mural:'Murals',keeper:'The keepers',partner:'Partners',epilogue:'Epilogue'};
@@ -83,7 +85,7 @@ export function loreHTML(){const nu=loreUnread();let h=`<div class="sideTip"><b>
     h+=L.map(l=>lore.f[l.k]?`<div class="lore${lore.f[l.k]===1?' new':''}" data-lore="${l.k}" role="button"><b>${l.t}</b>${lore.f[l.k]===1?'<i>New</i>':''}</div>`:`<div class="lore lock" data-lore="${l.k}"><b>???</b><span>${l.h}</span></div>`).join('')+'</div>';}
   return h;}
 export function loreRead(k){const l=k&&LK[k];if(!l||!lore.f[k])return '';const L=LORE.filter(o=>o.kind===l.kind&&lore.f[o.k]),i=L.indexOf(l);
-  return `<div class="row loreNav"><button type="button" class="ghost loreBack">‹ All pages</button><small>${KIND[l.kind]} · ${i+1} of ${L.length} found</small></div><article class="loreRead"><h2>${l.t}</h2><p>${l.x}</p></article>`+
+  return `<div class="row loreNav"><button type="button" class="ghost loreBack">‹ All pages</button><small>${KIND[l.kind]} · ${i+1} of ${L.length} found</small></div><article class="loreRead"><h2>${l.t}</h2><p>${lore.end==='asked'&&l.xa||l.x}</p></article>`+
     (L.length>1?`<div class="row loreNav">${i>0?`<div class="lore" data-lore="${L[i-1].k}" role="button"><b>‹ ${L[i-1].t}</b></div>`:''}${i<L.length-1?`<div class="lore" data-lore="${L[i+1].k}" role="button" style="margin-left:auto"><b>${L[i+1].t} ›</b></div>`:''}</div>`:'');}
 
 // ================= murals =================

@@ -43,6 +43,30 @@ itself. That is the **World Awakening** (#32): creases where one place folds int
 silver lining) along the new folds deep down, and monsters that grow bolder. The epilogue page, Wren's last note,
 says the world doesn't need Folders anymore; it needs someone to walk it.
 
+## Two endings: fought or asked
+
+The Folio's scorched line says the First Page "must never be flattened, only asked", and Ember carries that one word out of
+the fire. The fight can end either way (`src/asking.js`):
+
+- **Fought:** bring its life to zero, as with any boss.
+- **Asked:** once Ember has remembered the word, The Unfolded goes still now and then during the fight and listens for a few
+  seconds. Interact near it asks. It answers with a question, and the player can only reply if they have found the page that
+  knows. Each reply moves the fight on one phase, so this path still meets every attack. The third lays it to rest.
+
+| Question | Pages that answer it |
+|---|---|
+| Did the Folders know that I felt it? | Wren's fourth letter |
+| What did all that holding do to the four keepers? | All four keeper pages |
+| If I let go, what happens to them? | The fourth mural, or Wren's last letter |
+
+Without the page, the player has no answer and the fight goes on; the ink shrine's altar says what is still missing. At the end
+Wren, pressed into the page's last crease, speaks for the only time, and Lumi answers if Lumi is in the party. Both endings
+give the same loot and the same World Awakening. What changes is the telling: the Journal's last pages, the awakening scene,
+partner and townsfolk lines, and the Only Asked achievement. The ending is saved as `lore.end` (`'asked'`, or unset).
+
+Lumi joins at the first dusk rather than after the Guide moves in, so the light in Wren's window is with the player from the
+first night to the last scene.
+
 ## Where the pieces are
 
 | Pieces | Where | Code |

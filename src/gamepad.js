@@ -1,6 +1,6 @@
 // Gamepad polling and menu navigation.
 import {
-  $,craftRec,cyclePartner,dashPress,fireHook,initAudio,invOpen,jumpPress,mapOpen,mouse,npcs,
+  $,askNear,craftRec,cyclePartner,dashPress,fireHook,initAudio,invOpen,jumpPress,mapOpen,mouse,npcs,
   pad,padRebinding,partnerAbility,pause,placeTip,player,renderBinds,saveSettings,SET,setInv,setInvDirty,
   setPadRebinding,SFX,slotClick,state,T,tileAt,toggleMap,upx,cycleMini,mapZoom,mapCenter,
   skipIntro,introNext,dlgNext,packNext,cycleTab,toggleMount,quickHeal,reachOK,meta,idx,padLabels,
@@ -89,7 +89,7 @@ function menuPad(h,e){const now=performance.now(),dt=(now-padLast)/1000;padLast=
 const PADT=new Set([T.PEEL,T.SKETCH,T.CRANK,T.GATE,T.STACKS,T.STARDOOR,T.CRATE,T.WELLDOOR,T.SEAM,T.RIP,T.CREASE,T.SIGN,T.MURAL,T.ALTAR,T.DOOR,T.CHEST,T.CLOCK,T.BED]);
 const padTile=(x,y,aim)=>{const t=tileAt(x,y);return PADT.has(t)||((t===T.CROP||t===T.RARE)&&(aim||(meta[idx(x,y)]&3)>=2));};
 // the townsperson (in talking range, as interact() needs) or tile under the right-stick aim first, else the nearest one around the player; true when it reached something
-export function padInteract(){const p=player;
+export function padInteract(){const p=player;if(askNear()){mouse.rp=true;return true;}
   if(pad.aimT>0){const tx=Math.floor(mouse.wx),ty=Math.floor(mouse.wy);if(npcs.some(n=>Math.abs(n.x-p.x)<6&&Math.abs(mouse.wx-n.x)<.8&&mouse.wy>n.y-.2&&mouse.wy<n.y+2)||(padTile(tx,ty,true)&&reachOK(tx,ty,6.5))){mouse.rp=true;return true;}}
   let best=null,bd=9;for(const n of npcs){if(Math.abs(n.x-p.x)>=3||Math.abs(n.y-p.y)>=2.5)continue;const d=Math.hypot(n.x-p.x,n.y+1-(p.y+.9));if(d<bd){bd=d;best=[n.x,n.y+1];}}
   for(let y=Math.floor(p.y)-1;y<=Math.floor(p.y)+3;y++)for(let x=Math.floor(p.x)-3;x<=Math.floor(p.x)+3;x++){if(!padTile(x,y))continue;const d=Math.hypot(x+.5-p.x,y+.5-(p.y+.9));if(d<bd){bd=d;best=[x+.5,y+.5];}}

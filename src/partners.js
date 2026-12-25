@@ -1,6 +1,6 @@
 // Partners and their behaviour.
 import {
-  $,BADGES,breakTile,burst,canvasTex,circ,enemies,fi,fireProj,hasBadge,hasNPC,heal,hurtEnemy,INK,ink,
+  $,BADGES,breakTile,burst,canvasTex,circ,enemies,fi,fireProj,hasBadge,hasNPC,nightsSeen,heal,hurtEnemy,INK,ink,
   ITEMS,actName,actPic,makeSheet,mk,mouse,nearestEnemy,pickups,player,poly,portraitCache,quests,rr,
   scene,setInvDirty,setTint,SFX,SHEETS,spriteMesh,stat,state,T,tileAt,toast,TP,partnerSpeaker,say,
   chapterCard,moveName,palUp,playerSpeaker,renderQuests,
@@ -9,8 +9,8 @@ import {
 
 // ================= partners =================
 export const PARTNERS={
-  lumi:{name:'Lumi',desc:'A lantern spirit. Lights the way.',move:'Flare',moveDesc:'Stuns nearby enemies.',cd:14,fly:1,how:'Joins when the Guide moves in.',
-    hi:['{surprised}Oh! You can *see* me?','{happy}I am Lumi. I will keep the dark ~folded away~ for you.'],
+  lumi:{name:'Lumi',desc:'A lantern spirit. Lights the way.',move:'Flare',moveDesc:'Stuns nearby enemies.',cd:14,fly:1,how:'Joins on your first night.',
+    hi:['{neutral}Getting dark. Somebody ought to light the *window*...','{surprised}Oh! You can *see* me?','{happy}I am Lumi. I will keep the dark ~folded away~ for you.'],
     re:'{happy}I can see you just fine. Stick with me, Lumi.'},
   snip:{name:'Snip',desc:'A scissor crab. Snips nearby enemies.',move:'Snip Spin',moveDesc:'Whirls around you, cutting everything close.',cd:10,how:'Joins after you defeat the King Slime.',
     hi:['{angry}Snip snip! That jelly king kept me in a *jar* for ages.','{happy}I owe you one. Point me at something and I will *snip* it.'],
@@ -90,9 +90,10 @@ function unlockPartner(k,quiet){const p=player;if(p.partners.includes(k))return;
 function recruit(k){const d=PARTNERS[k];setPartner(k);partnerCheer(2.4);playerCheer(1.4);SFX.nice();stat('partners');chapterCard(null,d.name,d.desc,'A new friend joins');
   burst(player.x,player.y+2,['#fbf8f0','#f1c04f','#d4483b','#8fc9ec'],36,7,{grav:5,life:1.2});toast(`${d.name} joined your party! Press ${actName('partner')} to switch partners and ${actName('ability')} for ${d.move}.`,'gold');
   say(partnerSpeaker(k),d.hi,{wait:1.5,done:()=>say(playerSpeaker(),d.re,{done:()=>partnerCheer(1)})});}
-export function syncPartners(quiet){if(hasNPC('guide'))unlockPartner('lumi',quiet);if(quests.king)unlockPartner('snip',quiet);if(quests.crane)unlockPartner('smudge',quiet);if(quests.lev)unlockPartner('ember',quiet);}
+// Lumi comes at the first dusk (main.js), so nobody spends the first night alone
+export function syncPartners(quiet){if(nightsSeen>0||hasNPC('guide'))unlockPartner('lumi',quiet);if(quests.king)unlockPartner('snip',quiet);if(quests.crane)unlockPartner('smudge',quiet);if(quests.lev)unlockPartner('ember',quiet);}
 export function setPartner(k){player.partner=k;pt.type=null;pt.cd=0;pt.act=null;pt.fxT=0;setInvDirty(true);}
-export function cyclePartner(){const p=player;if(state!=='play')return;if(!p.partners.length){toast('No partners yet. Your first one joins when the Guide moves in.');return;}const i=p.partners.indexOf(p.partner);const k=p.partners[(i+1)%p.partners.length];setPartner(k);partnerCheer(.7);toast(`${PARTNERS[k].name} is now with you.`);SFX.pick();burst(player.x-player.face,player.y+1.2,['#fbf8f0','#f1c04f'],10,3,{grav:0});}
+export function cyclePartner(){const p=player;if(state!=='play')return;if(!p.partners.length){toast('No partners yet. Your first one joins when night falls.');return;}const i=p.partners.indexOf(p.partner);const k=p.partners[(i+1)%p.partners.length];setPartner(k);partnerCheer(.7);toast(`${PARTNERS[k].name} is now with you.`);SFX.pick();burst(player.x-player.face,player.y+1.2,['#fbf8f0','#f1c04f'],10,3,{grav:0});}
 function bestPick(){let b=1;for(const s of player.inv)if(s&&ITEMS[s.id].pick)b=Math.max(b,ITEMS[s.id].pick);return b;}
 export function partnerAbility(){const p=player,k=p.partner;if(state!=='play'||p.dead)return;if(!k){toast('No partner with you yet.');return;}if(pt.cd>0){toast(`${PARTNERS[k].move} is recharging (${Math.ceil(pt.cd)}s).`);return;}
   const bosses=['king','crane','lev','folio'].filter(q=>quests[q]).length,up=palUp(k);pt.cd=PARTNERS[k].cd*(hasBadge('quick')?.7:1);stat('pmoves');
