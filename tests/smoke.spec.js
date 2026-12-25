@@ -760,6 +760,40 @@ test('the First Page can be asked to rest: it listens, needs the pages that answ
   expect(s).toEqual({asked:'asked',fought:true});
 });
 
+test('the King Slime\'s gel creeps over the meadow, slows you, and heals into flowers once the King is beaten',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,u=g.BIO.glue,out={};g.clearDlg();g.setState('paused');
+    const cells=()=>{const a=[];for(let i=0;i<g.N;i++)if(g.tiles[i]===g.T.GEL)a.push(i);return a;};window.__gel=cells;
+    const start=cells(),solid=()=>{const o={};for(let i=0;i<g.N;i++)if(g.SOLID[g.tiles[i]]||g.walls[i])o[i]=g.tiles[i]+','+g.walls[i];return JSON.stringify(o);},s0=solid();
+    out.start=start.length;out.town=Math.min(...start.map(i=>Math.abs(i%g.W-g.SPAWNX-6)));
+    // a placed wall in the meadow keeps its cell clear
+    const free=[];for(let x=u.c+u.r+1;x<=u.x1;x++){const y=g.groundY(x);if(y>0)free.push(g.idx(x,y));}const wi=free[0];if(wi)g.walls[wi]=2;
+    for(let k=0;k<8;k++)g.keeperDawn();out.full=cells().length;out.inside=cells().every(i=>i%g.W>=u.x0&&i%g.W<=u.x1);out.walled=!wi||g.tiles[wi]!==g.T.GEL;if(wi)g.walls[wi]=0;
+    out.town2=Math.min(...cells().map(i=>Math.abs(i%g.W-g.SPAWNX-6)));out.sameGround=solid()===s0;
+    // scraped up, it wells back at the next dawn
+    const one=cells()[0];g.breakTile(one%g.W,one/g.W|0);out.dug=g.tiles[one]!==g.T.GEL;g.keeperDawn();out.back=g.tiles[one]===g.T.GEL;
+    // wading is slow and hops are short
+    const gi=cells().find(i=>i%g.W===u.c)??cells()[0];const run=clean=>{p.x=gi%g.W+.5;p.y=gi/g.W|0;p.vx=p.vy=0;p.onGround=true;if(clean)g.setTile(gi%g.W,gi/g.W|0,g.T.AIR);g.updatePlayer(1/60);return p.inGel;};
+    out.stuck=run(false);out.freed=run(true);
+    // the card shows on first sight, and the King's defeat waits for you to come back
+    g.enemies.length=0;for(let i=0;i<4;i++)g.updateKeepers(.3);out.seen=u.seen;
+    p.x=g.SPAWNX;p.y=g.surf[g.SPAWNX]+1;g.quests.king=true;for(let i=0;i<20;i++)g.updateKeepers(.3);out.waits=[u.done,cells().length>0];
+    g.keeperDawn();out.after=cells().length;return out;});
+  expect(r.start).toBeGreaterThan(4);expect(r.full).toBeGreaterThan(r.start);expect(r.town).toBeGreaterThan(40);expect(r.town2).toBeGreaterThan(40);
+  expect([r.inside,r.walled,r.sameGround,r.dug,r.back,r.stuck,r.freed,r.seen]).toEqual([true,true,true,true,true,true,false,1]);
+  expect(r.waits).toEqual([1,true]);
+  // the wait survives a save; coming back heals the whole stretch and leaves flowers, for good
+  const h=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player;await g.save();g.loadWorld(await g.storedSave());const u=g.BIO.glue,out={kept:[u.done,__gel().length>0]};
+    p.x=u.c+.5;p.y=g.surf[u.c]+1;p.dead=false;for(let i=0;i<60;i++)g.updateKeepers(.3);out.done=u.done;out.left=__gel().length;out.calm=g.calmMeadow(u.c);
+    let f=0;for(let x=u.x0;x<=u.x1;x++)for(let y=g.surf[x]-8;y<g.surf[x]+13;y++)if([g.T.FLOWER,g.T.FLOWER2].includes(g.tiles[g.idx(x,y)]))f++;out.flowers=f;
+    await g.save();const d=JSON.parse(JSON.stringify(await g.storedSave()));g.loadWorld(d);out.again=[g.BIO.glue.done,__gel().length];
+    // an older save gets the gel on load, unless its King is already beaten
+    const old=await g.storedSave(),o2=typeof old==='string'?JSON.parse(old):old;delete o2.bio.glue;g.loadWorld(structuredClone(o2));out.oldKing=g.BIO.glue;delete o2.quests.king;g.loadWorld(structuredClone(o2));out.old=__gel().length;return out;});
+  expect(h.kept).toEqual([1,true]);expect([h.done,h.left,h.calm]).toEqual([2,0,true]);expect(h.flowers).toBeGreaterThan(5);expect(h.again).toEqual([2,0]);
+  expect(h.oldKing).toBe(null);expect(h.old).toBeGreaterThan(4);
+});
+
 test('Lumi joins at the first dusk',async({page})=>{
   await boot(page);
   await newSmallWorld(page);

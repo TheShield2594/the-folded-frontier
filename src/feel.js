@@ -11,9 +11,9 @@ import {
 // is read at the feet first (ink or a drift you wade through), then from the ground tile (SMAT). Soft ground keeps prints.
 export const STEP_PH=[.25,.75];
 const METAL=new Set(['cu','fe','au','fr','em','fo','warden']);
-const DUSTK={snow:'dustSnow',sand:'dustSand',ink:'splashInk'};
+const DUSTK={snow:'dustSnow',sand:'dustSand',ink:'splashInk',gel:'splashGel'};
 export function groundTile(p){const gy=Math.floor(p.y-.5);let t=tileAt(Math.floor(p.x),gy);if(!t)t=tileAt(Math.floor(p.x-p.w*.4),gy)||tileAt(Math.floor(p.x+p.w*.4),gy);return t;}
-export function footMat(p){const ft=tileAt(Math.floor(p.x),Math.floor(p.y+.1));if(p.inLiq||ft===T.INK||ft===T.LAVA)return'ink';if(ft===T.DRIFT)return'snow';return SMAT[groundTile(p)]||'stone';}
+export function footMat(p){const ft=tileAt(Math.floor(p.x),Math.floor(p.y+.1));if(p.inLiq||ft===T.INK||ft===T.LAVA)return'ink';if(ft===T.GEL)return'gel';if(ft===T.DRIFT)return'snow';return SMAT[groundTile(p)]||'stone';}
 const metalWorn=()=>player.armor.some(s=>s&&METAL.has(s.id.replace(/^(helm|mail|legs)_?/,'')));
 // prints stay on sand, snow and drifts, and on dirt and grass in spring or rain
 const soft=(m,t)=>m==='snow'||m==='sand'||(m==='dirt'&&(t===T.DIRT||t===T.GRASS)&&(weather==='rain'||season().k==='spring'));

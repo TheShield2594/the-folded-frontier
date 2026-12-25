@@ -111,7 +111,7 @@ export function buildChunk(cx,cy){markFg(cx);ensureLit(cx*CS-1,cx*CS+CS);const P
     const w=walls[i];if(w){quad([x,y,-.5,x+1,y,-.5,x+1,y+1,-.5,x,y+1,-.5],cellUV(WALLCELL[w]),c4(),.52);}
     if(t===T.AIR)continue;
     if(TP[t].liq){const top=tileAt(x,y+1)!==t;const lava=t===T.LAVA;lquad([x,y,.42,x+1,y,.42,x+1,y+1,.42,x,y+1,.42],cellUV(lava?(top?C.lavaT:C.lavaF):(top?C.inkT:C.inkF)),c4(),lava?2:1);continue;}
-    let cell=TP[t].cell,z=0;if(t===T.SKETCH)cell=meta[i]===2?C.sketchS:C.sketchB;if(t===T.SIGN)cell=meta[i]?C.sign1:C.sign0;if(t===T.CRANK)cell=C.crank[meta[i]&1];if(t===T.MURAL){cell=C.murals[meta[i]&3];z=-.45;}if(t===T.CREASE)z=-.45;if(t===T.CROP){const m=meta[i];cell=C.crops[Math.min(4,m>>2)][Math.min(2,m&3)];}if(t===T.RARE){const m=meta[i];cell=C.rare[Math.min(3,m>>2)][Math.min(2,m&3)];}
+    let cell=TP[t].cell,z=0;if(t===T.SKETCH)cell=meta[i]===2?C.sketchS:C.sketchB;if(t===T.SIGN)cell=meta[i]?C.sign1:C.sign0;if(t===T.CRANK)cell=C.crank[meta[i]&1];if(t===T.GEL)cell=C.gelpool[meta[i]&1];if(t===T.MURAL){cell=C.murals[meta[i]&3];z=-.45;}if(t===T.CREASE)z=-.45;if(t===T.CROP){const m=meta[i];cell=C.crops[Math.min(4,m>>2)][Math.min(2,m&3)];}if(t===T.RARE){const m=meta[i];cell=C.rare[Math.min(3,m>>2)][Math.min(2,m&3)];}
     if(t===T.DOOR){const m=meta[i];cell=(m&1)?((m&2)?C.doorOT:C.doorOB):((m&2)?C.doorT:C.doorB);}
     if(t===T.TRUNK)z=-.2;
     const l4=c4();quad([x,y,z,x+1,y,z,x+1,y+1,z,x,y+1,z],cellUV(cell),l4,EMIS(t,1));
@@ -359,6 +359,7 @@ export const PFX={
   dustSnow:{cols:['#fbf8f0','#e6f1f7','#d5e6ef'],n:4,spd:1.8,grav:5,life:.7,up:1.6,s:.7,drag:.6},
   dustSand:{cols:['#e8cf8a','#d9b86a','#f3e2b0'],n:5,spd:2.2,grav:14,life:.45,up:1.8,s:.5},
   dustLeaf:{cols:['#d9822b','#c9a574','#e0b04a','#b5532c'],n:2,spd:1.4,grav:2,life:1.2,up:1.5,s:.9,drag:.8,sway:1.5,spin:1.4},
+  splashGel:{cols:['#5aa7e0','#8fcaf0','#cfe8fa'],n:5,spd:2.2,grav:12,life:.5,up:2.6,s:.9},
   splashInk:{cols:['#3a2a5a','#8a78b0','#6a5a90'],n:6,spd:3,grav:14,life:.5,up:3.5,s:.8},
   sparkLand:{cols:['#fff3c0','#ffd66b','#f1c04f'],n:8,spd:5,grav:10,life:.3,up:1.5,glow:1,s:.6},
 };

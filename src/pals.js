@@ -5,6 +5,7 @@ import {
   partnerSpeaker,player,pick,plain,pt,pv,quests,rand,renderQuests,say,season,setInvDirty,SFX,stat,state,
   toast,upx,wev,
   playerCheer,
+  BIO,calmMeadow,inGlue,
 } from './game.js';
 
 // ================= partner stories =================
@@ -43,6 +44,8 @@ export function palEv(ev,e){const k=player.partner;if(!k||player.dead)return;
 // stopping the game, for boss fights and invasions.
 const bossUp=()=>boss&&!boss.dying&&enemies.includes(boss);
 const BANTER=[
+  ['gel',()=>inGlue(player.x)&&BIO.glue.seen&&curBio==='forest'&&!bossUp(),{lumi:'{sad}This is the King\'s *glue.* He held the meadow down for so long... {surprised}and now it is all ~coming loose~.',snip:'{angry}My legs are *stuck.* {sad}All six of them.',smudge:'{happy}The ground is *wobbly!* {surprised}Why is the ground wobbly?',ember:'{neutral}Whoever is holding this seam is *tired.* You can feel it.'}],
+  ['healed',()=>calmMeadow(player.x)&&curBio==='forest',{lumi:'{happy}Listen. No more ~dripping~. The meadow is just... *a meadow.*',snip:'{happy}*Flowers!* {neutral}I will not snip them. {sad}Maybe one.',smudge:'{happy}Dry ground! *Rolling time!*',ember:'{neutral}He held on until his hands were nothing but glue. {happy}Look what was waiting under it.'}],
   ['asked',()=>lore.end==='asked'&&!!quests.unfolded,{lumi:'{sad}Wren *saw* my light. All that time. {happy}I am going to keep it lit forever.',snip:'{surprised}You just... *talked* to it? {neutral}Huh. {happy}I should try that before snipping.',smudge:'{happy}The big page is having a *nap!* {surprised}Shhh. I will bark ~quietly~.',ember:'{happy}The word *worked.* {neutral}I carried it all the way out of the fire for that.'}],
   ['boss',bossUp,{lumi:'Stay in my light. I will flash when it gets close!',snip:'Big one! More to snip!',smudge:'Arf! Arf! That one is HUGE!',ember:'I will keep you lit. Go!'},1],
   ['army',()=>wev.k==='army',{lumi:'Paper soldiers! Keep them away from the houses!',snip:'Folded soldiers? I love a good cut.',smudge:'Grr! Nobody folds OUR town!',ember:'Paper burns. Just saying.'},1],

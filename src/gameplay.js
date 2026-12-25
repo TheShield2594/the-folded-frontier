@@ -15,7 +15,8 @@ import {
   worldClock,worldTime,digFossil,evKill,fcount,npcLine,plain,clockRoom,dunRoom,stacksAt,vaultAt,crateAt,wellAt,layerAt,crankAt,gateAt,
   guideEv,trickAt,dismount,MOUNTS,petS,toggleMount,togglePet,NDL,emit,dashPress,loreChest,readMural,PF,lookColors,SHEETS,canvasTex,fullSet,setOn,setMul,SETS,
   openPack,openBinder,
-  makeRig,rigFree,playerLook,playerRigKind,dipFx,skidFx,jumpFx,landFx,feelUpdate,hitConfirm,HITFLASH_T,slowMo
+  makeRig,rigFree,playerLook,playerRigKind,dipFx,skidFx,jumpFx,landFx,feelUpdate,hitConfirm,HITFLASH_T,slowMo,
+  calmMeadow,inGlue,
 } from './game.js';
 
 // ================= gameplay =================
@@ -29,6 +30,7 @@ export function breakTile(x,y,drop=true){const i=idx(x,y),t=tiles[i];if(t===T.AI
   if(t===T.CROP){const m=meta[i],ty=Math.min(4,m>>2),st=m&3;setTile(x,y,T.AIR);if(drop){if(st>=2){dropItem(HERBS[ty][0],randi(1,2),x+.5,y+.5);dropItem(SEEDIDS[ty],randi(1,3),x+.5,y+.5);stat('harvests');fcount('harvest');}else dropItem(SEEDIDS[ty],1,x+.5,y+.5);}burst(x+.5,y+.5,['#5aa83c','#86d15f'],6,3);SFX.dig();return true;}
   if(t===T.RARE){const m=meta[i],ty=Math.min(3,m>>2),st=m&3;setTile(x,y,T.AIR);if(drop){if(st>=2){dropItem(RARE[ty][0],1,x+.5,y+.5);dropItem(RSEEDS[ty],randi(1,2),x+.5,y+.5);stat('harvests');fcount('harvest');}else dropItem(RSEEDS[ty],1,x+.5,y+.5);}burst(x+.5,y+.5,[RARECOL[ty],'#86d15f'],6,3);SFX.dig();return true;}
   if(t===T.THIN){setTile(x,y,T.INK);burst(x+.5,y+.5,['#cfe8f5','#fbf8f0','#8fb8d0'],10,4);SFX.brk();supportCheck(x,y);return true;}
+  if(drop&&t===T.GEL&&Math.random()<.35)dropItem('gel',1,x+.5,y+.5);
   if(drop&&t===T.TUFT&&Math.random()<.07)dropItem('seed_sun',1,x+.5,y+.5);if(drop&&t===T.BLOOM&&Math.random()<.12)dropItem('seed_frost',1,x+.5,y+.5);
   if(t===T.CHEST){const box=chests.get(i);if(box&&box.some(Boolean)){toast('Empty the chest before breaking it.','bad');return false;}chests.delete(i);}
   if(t===T.TRUNK){let by=y;while(tileAt(x,by-1)===T.TRUNK)by--;let ty=by,n=0;while(tileAt(x,ty)===T.TRUNK){setTile(x,ty,T.AIR);burst(x+.5,ty+.5,['#7b5234','#5a3a22'],4,3);n++;ty++;}
@@ -440,7 +442,7 @@ function jumpFired(){const p=player;p.jumpCut=true;p.jumpT=0;p.takeT=TAKE_T;jump
 // a platform within 3 rows under the feet: holding down drops through it, so no fast-fall there
 function platBelow(p){const y=Math.floor(p.y+1e-3);for(let x=Math.floor(p.x-p.w/2);x<=Math.floor(p.x+p.w/2);x++)for(let d=0;d<=3;d++)if(tileAt(x,y-d)===T.PLATFORM)return true;return false;}
 export function updatePlayer(dt){const p=player;updateGhosts(dt);updateRune();setCheck();updateDashHud(dt);updateDrawHud();if(p.dead){p.dashT=0;updateTool(null);updateShield(dt);updateNock();dieAnim(dt);p.deadT-=dt;$('deadTxt').textContent=`Refolding in ${Math.max(0,Math.ceil(p.deadT))}…`;if(p.deadT<=0)respawn();return;}
-  const cx=Math.floor(p.x);const lt=tileAt(cx,Math.floor(p.y+.7));p.inLiq=TP[lt].liq?lt:0;
+  const cx=Math.floor(p.x);const lt=tileAt(cx,Math.floor(p.y+.7));p.inLiq=TP[lt].liq?lt:0;p.inGel=tileAt(cx,Math.floor(p.y+.1))===T.GEL;
   if(p.inLiq===T.INK&&!p.wasInk)stat('swims');if((p.inLiq===T.INK)!==!!p.wasInk)dipFx(!!p.wasInk);p.wasInk=p.inLiq===T.INK;
   if(p.inLiq===T.LAVA&&!hasBuff('fire')){if(p.inv_t<=0)hurtPlayer(30,p.x-p.face,null,'fire');burst(p.x,p.y+.5,['#ff8a3d','#ffd66b'],1,2,{grav:-4,bright:1});}
   const hooked=hook.state===2;
@@ -465,7 +467,7 @@ export function updatePlayer(dt){const p=player;updateGhosts(dt);updateRune();se
   if(p.skidT>0){p.skidT-=dt;if(!p.onGround||hooked)p.skidT=0;else if(Math.random()<dt*30)emit('dust',p.x+p.skidDir*.35,p.y+.05,{n:1,spd:1.5});}
   else if(p.onGround&&!hooked&&!p.swing&&!p.blocking&&!p.flat&&!p.mount&&!p.climb&&p.dashT<=0&&((left&&!right&&p.vx>SKID_V)||(right&&!left&&p.vx<-SKID_V))){
     p.skidT=SKID_T;p.skidDir=Math.sign(p.vx);emit('dust',p.x+p.skidDir*.4,p.y+.05,{n:7,spd:2.6});skidFx();}
-  const skid=p.skidT>0;const spd=6.2*(hasAcc('speed')?1.2:1)*(hasBuff('swift')?1.25:1)*(hasBuff('charged')?1.2:1)*(hasBuff('fed')?1.05:1)*(p.inLiq?.62:1)*(p.climb?.35:1)*(p.blocking?.45:1)*(p.draw?.6:1)*(heavyWind?.5:1)*(st.ink>0?.7:1)*(p.mount?MOUNTS[p.mount].spd:1);const acc=(p.onGround?55:30)*(p.mount?1.4:1)*(skid?1.5:1);
+  const skid=p.skidT>0;const spd=6.2*(hasAcc('speed')?1.2:1)*(hasBuff('swift')?1.25:1)*(hasBuff('charged')?1.2:1)*(hasBuff('fed')?1.05:1)*(p.inLiq?.62:1)*(p.inGel?.6:1)*(p.climb?.35:1)*(p.blocking?.45:1)*(p.draw?.6:1)*(heavyWind?.5:1)*(st.ink>0?.7:1)*(p.mount?MOUNTS[p.mount].spd:1);const acc=(p.onGround?55:30)*(p.mount?1.4:1)*(skid?1.5:1);
   if(!hooked){if(left&&!right){p.vx=Math.max(p.vx-acc*dt,-spd);if(!p.swing&&!p.blocking&&!skid)p.face=-1;}else if(right&&!left){p.vx=Math.min(p.vx+acc*dt,spd);if(!p.swing&&!p.blocking&&!skid)p.face=1;}else p.vx*=Math.pow(p.onGround?.0004:.25,dt);
     if(Math.abs(p.vx)>spd)p.vx*=Math.pow(.05,dt);}
   // flatten: the Flatten key or button, or down on the gamepad on the ground, at once so it can dodge a hit. Starting takes a
@@ -480,7 +482,7 @@ export function updatePlayer(dt){const p=player;updateGhosts(dt);updateRune();se
   p.flatCD=(p.flatCD||0)-dt;if(p.flat){p.vx=clamp(p.vx,-spd*.7,spd*.7);}
   p.drop=held('down');
   p.coyote=(p.onGround||p.climb)?.1:p.coyote-dt;p.jbuf-=dt;p.jumpAge+=dt;
-  const jv=21*(hasAcc('speed')?1.08:1)*(p.mount?MOUNTS[p.mount].jump:1);
+  const jv=21*(p.inGel?.84:1)*(hasAcc('speed')?1.08:1)*(p.mount?MOUNTS[p.mount].jump:1);
   if(p.flat&&p.jbuf>0){p.jbuf=0;}
   if(p.jbuf>0&&p.inLiq&&!p.onGround){p.vy=Math.max(p.vy,8.5);p.jbuf=0;burst(p.x,p.y+1.6,['#a894d0','#fbf8f0'],3,1.5,{grav:-3,life:.6});}
   else if(p.jbuf>0&&cancelOK('j')){if(p.coyote>0){cancelSwing('j');p.vy=jv;p.coyote=0;p.jbuf=0;p.climb=false;jumpFired();SFX.jump();}else if(hasAcc('djump')&&!p.usedDouble&&p.stompWin<=0){cancelSwing('j');p.vy=jv*.88;p.usedDouble=true;stat('glides');p.jbuf=0;jumpFired();burst(p.x,p.y,['#fbf8f0','#dcd3c2'],10,3,{grav:2});SFX.jump();}}
@@ -691,6 +693,8 @@ export function spawnLogic(dt){spawnT-=dt;if(spawnT>0)return;spawnT=.9;const p=p
   else if(bio==='snow')type=night?pick(['foldfox','foldfox','flurry','zombie','snowroll','frostpuff']):pick(['foldfox','flurry','slime','snowroll','snowroll','frostpuff']);
   else if(bio==='desert')type=night?pick(['zombie','eye','dunefin','scarab','sunkite']):pick(['slime','dunefin','dunefin','scarab','sunkite']);
   else type=night?pick(['zombie','zombie','eye','eye','slime','crumple']):pick(['slime','slime','slime','crumple','toadstool']);
+  // the King Slime's loose gel draws slimes, and the meadow it lets go of stays calmer by day (keepers.js)
+  if(!lay&&!under&&bio==='forest'){if(inGlue(p.x)&&Math.random()<.6)type=pick(['slime','slime','bslime']);else if(!night&&calmMeadow(p.x)&&Math.random()<.5)return;}
   // a Monster Migration (events.js) brings another biome's foes into this one
   mig=lay?null:migPick(bio,under,night);if(mig)type=mig;
   // awakened worlds: pages bleed together, so foes from other regions turn up anywhere

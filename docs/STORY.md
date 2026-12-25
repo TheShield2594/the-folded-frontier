@@ -43,6 +43,18 @@ itself. That is the **World Awakening** (#32): creases where one place folds int
 silver lining) along the new folds deep down, and monsters that grow bolder. The epilogue page, Wren's last note,
 says the world doesn't need Folders anymore; it needs someone to walk it.
 
+## The keepers' failing seams
+
+A keeper losing its hold should show in the world before the fight, and mend after it (`src/keepers.js`). The King Slime is
+the first one built. The other three still have nothing of their own.
+
+- **The Weeping Meadow:** the King's gel wells up in a stretch of Paper Meadow outside the town and creeps further each dawn.
+  Wading through it is slow and hops are short, and it draws slimes. It can be scraped up, which is a start on the gel a Gel
+  Crown needs, but it wells back overnight.
+- **Beating the King** stops it at once, but the healing waits until the player comes back to see it: the gel lets go from
+  where they stand and flowers come up in its place. The healed meadow has fewer foes by day.
+- Partners and townsfolk speak about it before and after.
+
 ## Two endings: fought or asked
 
 The Folio's scorched line says the First Page "must never be flattened, only asked", and Ember carries that one word out of

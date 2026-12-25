@@ -36,6 +36,8 @@ const STEP={
   metal:[(v,a,g)=>{tone(1300*v,1240*v,.09,'square',.02*a,0,g);noise(.03,.12*a,'bandpass',3500*v,0,4,g);},(v,a,g)=>{tone(980*v,940*v,.1,'triangle',.05*a,0,g);noise(.03,.1*a,'bandpass',2800*v,0,4,g);},(v,a,g)=>{tone(1560*v,1500*v,.07,'square',.018*a,0,g);tone(620*v,600*v,.08,'triangle',.04*a,0,g);}],
   ink:[(v,a,g)=>{noise(.12,.16*a,'lowpass',900*v,0,.8,g);tone(300*v,520*v,.06,'sine',.04*a,.02,g);},(v,a,g)=>{noise(.14,.15*a,'lowpass',750*v,0,.9,g);tone(260*v,460*v,.07,'sine',.04*a,.03,g);},(v,a,g)=>{noise(.1,.17*a,'lowpass',1000*v,0,.7,g);tone(340*v,600*v,.05,'sine',.035*a,.01,g);}],
 };
+// gel (keepers.js): a wet pull as the foot comes loose
+STEP.gel=[.9,1.05,1.2].map(k=>(v,a,g)=>{noise(.1,.13*a,'lowpass',700*v*k,0,1.4,g);tone(170*v*k,430*v*k,.09,'sine',.06*a,.03,g);});
 export const SFX={
   // one footstep on material m (vol a); a mount's hoofbeat is two quick knocks on the same material
   step:(m,a=1)=>{if(!stepVoice(.15))return;pickNo(m,STEP[m]||STEP.stone)(vr(.05),a,stepG);},

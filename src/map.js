@@ -5,6 +5,7 @@ import {
   LIGHT,liqChunks,meta,mk,N,NPCDEF,npcs,OPAQUE,player,rr,scene,setInv,SFX,state,surf,surfAvg,T,TCOL,
   tileAt,tiles,W,walls,WCOL,
   lore,MARKS,
+  drawKeeperMarks,
 } from './game.js';
 
 // ================= pop-up book =================
@@ -85,7 +86,7 @@ export function mapView(g,cw,ch,cx,cy,S){g.setTransform(1,0,0,1,0,0);g.fillStyle
   g.font=`bold ${clamp(S*4,10,16)}px sans-serif`;g.textAlign='center';for(const[k,x,y]of(BIO.marks||[])){if(!lore.f[k]&&!explored[idx(x,Math.min(H-1,y+2))])continue;const X=x*S,Y=(H-y-6)*S;
     g.beginPath();g.moveTo(X,Y-9);g.lineTo(X+7,Y);g.lineTo(X,Y+9);g.lineTo(X-7,Y);g.closePath();g.fillStyle=lore.f[k]?'#b06ad0':'#e9dcc0';g.fill();g.lineWidth=2;g.strokeStyle='#2a2130';g.stroke();
     g.lineWidth=3;g.strokeStyle='rgba(251,248,240,.85)';g.strokeText(MARKS[k].n,X,Y-13);g.fillStyle='#2a2130';g.fillText(MARKS[k].n,X,Y-13);}
-  drawTrickMarks(g,S);
+  drawTrickMarks(g,S);drawKeeperMarks(g,S);
   dot(player.spawn.x,player.spawn.y+.5,'#e8636a',5);npcs.forEach(n=>dot(n.x,n.y+1,'#6cf07a',6));if(boss)dot(boss.x,boss.y+2,'#7fd3f0',9);dot(player.x,player.y+1,'#fff',7);g.setTransform(1,0,0,1,0,0);}
 
 // The full map (Map key) pauses play and can be zoomed (wheel, pinch, +/-, LB/RB) and panned (drag, arrows, stick). It opens on
