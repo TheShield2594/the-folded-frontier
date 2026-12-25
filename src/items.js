@@ -2,7 +2,7 @@
 import {C,cardCell,METAL,SETCOL} from './game.js';
 
 // ================= tiles =================
-export const T={GEL:89,SCRAP:85,SHRED:86,CRATE:87,WELLDOOR:88,DOME:82,SCOPE:83,STARDOOR:84,STACKS:81,SEAM:77,RIP:78,SEWN:79,CREASE:80,SKYSTONE:68,CLOUD:69,SKYORE:70,DEEP:71,MACHINE:72,BONE:73,GATE:74,CRANK:75,TOWER:76,FAKE:64,DRIFT:65,THIN:66,SEAL:67,MURAL:63,RARE:62,FOIL:61,PEEL:55,SKETCH:56,SIGN:57,PEDESTAL:58,RUBBLE:59,ALTAR:60,CROP:52,ALCHEMY:53,PAINT5:54,PAINT1:39,PAINT2:40,PAINT3:41,PAINT4:42,BANR:43,BANB:44,BANG:45,LANTERNP:46,SHELF:47,CANDLE:48,POT:49,CLOCK:50,ARMCHAIR:51,SNOW:28,ICE:29,FROST:30,INKSTONE:31,INKORE:32,ASH:33,EMBERORE:34,ROPE:35,INK:36,LAVA:37,BLOOM:38,AIR:0,GRASS:1,DIRT:2,STONE:3,PLANK:4,TRUNK:5,COPPER:6,IRON:7,GOLD:8,SAND:9,TORCH:10,DOOR:11,TABLE:12,CHAIR:13,CHEST:14,BENCH:15,BRICK:16,GLASS:17,PLATFORM:18,FURNACE:19,ANVIL:20,BED:21,HEART:22,TUFT:23,FLOWER:24,MUSH:25,CORE:26,FLOWER2:27};
+export const T={GEL:89,FLATP:90,BTEAR:91,TIDE:92,SCRAP:85,SHRED:86,CRATE:87,WELLDOOR:88,DOME:82,SCOPE:83,STARDOOR:84,STACKS:81,SEAM:77,RIP:78,SEWN:79,CREASE:80,SKYSTONE:68,CLOUD:69,SKYORE:70,DEEP:71,MACHINE:72,BONE:73,GATE:74,CRANK:75,TOWER:76,FAKE:64,DRIFT:65,THIN:66,SEAL:67,MURAL:63,RARE:62,FOIL:61,PEEL:55,SKETCH:56,SIGN:57,PEDESTAL:58,RUBBLE:59,ALTAR:60,CROP:52,ALCHEMY:53,PAINT5:54,PAINT1:39,PAINT2:40,PAINT3:41,PAINT4:42,BANR:43,BANB:44,BANG:45,LANTERNP:46,SHELF:47,CANDLE:48,POT:49,CLOCK:50,ARMCHAIR:51,SNOW:28,ICE:29,FROST:30,INKSTONE:31,INKORE:32,ASH:33,EMBERORE:34,ROPE:35,INK:36,LAVA:37,BLOOM:38,AIR:0,GRASS:1,DIRT:2,STONE:3,PLANK:4,TRUNK:5,COPPER:6,IRON:7,GOLD:8,SAND:9,TORCH:10,DOOR:11,TABLE:12,CHAIR:13,CHEST:14,BENCH:15,BRICK:16,GLASS:17,PLATFORM:18,FURNACE:19,ANVIL:20,BED:21,HEART:22,TUFT:23,FLOWER:24,MUSH:25,CORE:26,FLOWER2:27};
 export const TP=[];export const SOLID=new Uint8Array(128),OPAQUE=new Uint8Array(128),LB=new Uint8Array(128),LIGHT=new Uint8Array(128);
 function def(id,o){TP[id]=Object.assign({hard:.5,pick:0,drop:null,light:0,solid:false,col:'#888'},o);SOLID[id]=o.solid?1:0;OPAQUE[id]=o.solid&&id!==T.DOOR?1:0;LB[id]=OPAQUE[id]&&id!==T.GLASS?1:0;LIGHT[id]=o.light||0;}
 def(T.AIR,{hard:0,col:'#000'});
@@ -69,6 +69,10 @@ def(T.SEAL,{solid:1,hard:99,pick:99,cell:C.seal,col:'#4a3570',light:3});
 def(T.DRIFT,{hard:.01,cell:C.drift,col:'#f4f8fb',floor:1,repl:1});
 // the King Slime's loose glue (keepers.js): meta 0 a puddle, 1 the deep middle of the meadow
 def(T.GEL,{hard:.18,cell:C.gelpool[0],col:'#5aa7e0',floor:1,repl:1});
+// the Crane's flattened pines and the Folio's burning creases (keepers.js)
+// ink standing up out of the Ink Lake: swims like ink, but the liquid simulation leaves it alone
+def(T.TIDE,{hard:0,liq:1,repl:1,col:'#4a3570'});
+def(T.FLATP,{hard:.5,cell:C.flatpine,col:'#8fa79a',floor:1});def(T.BTEAR,{hard:99,pick:99,cell:C.btear,col:'#ff8a3d',light:9});
 def(T.THIN,{solid:1,hard:.3,cell:C.thinIce,col:'#cfe8f5'});
 def(T.PLATFORM,{hard:.25,drop:'platform',cell:C.platform,col:'#c98f4f'});
 // vertical layers (layers.js): sky islands of skystone and cloud with Skyglass Ore; the Pressed Deep, a band of slate above the underworld

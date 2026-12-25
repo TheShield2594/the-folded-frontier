@@ -794,6 +794,40 @@ test('the King Slime\'s gel creeps over the meadow, slows you, and heals into fl
   expect(h.oldKing).toBe(null);expect(h.old).toBeGreaterThan(4);
 });
 
+test('the Crane\'s pines, the Leviathan\'s lake and the Folio\'s creases fail and heal',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,B=g.BIO,out={};g.clearDlg();g.setState('paused');g.enemies.length=0;
+    const n=window.__n=t=>{let c=0;for(let i=0;i<g.N;i++)if(g.tiles[i]===t)c++;return c;},{T}=g,count=()=>[n(T.FLATP),n(T.TIDE),n(T.BTEAR)];
+    out.start=count();const trunks=n(T.TRUNK);
+    // built over: a placed wall over the lake, and one where a pine would go, stay as they are
+    const tx=B.tide.c[0][0];for(let y=B.lake[2]+5;y<B.lake[2]+9;y++)g.walls[g.idx(tx,y)]=2;for(let y=B.lake[2]+1;y<B.lake[2]+9;y++)for(const x of[tx,tx+1])g.tiles[g.idx(x,y)]=T.AIR;
+    for(let k=0;k<9;k++)g.keeperDawn();out.full=count();out.lessTrunks=n(T.TRUNK)<=trunks;out.walled=[1,2,3,4,5,6,7,8].every(h=>g.tiles[g.idx(tx,B.lake[2]+h)]===T.AIR);for(let y=B.lake[2]+5;y<B.lake[2]+9;y++)g.walls[g.idx(tx,y)]=0;
+    // the ink stands: it doesn't flow away, and it lifts a swimmer
+    const c=B.tide.c[2],put=(x,y)=>{p.x=x;p.y=y;p.vx=p.vy=0;p.dead=false;p.inv_t=0;p.hp=p.max;p.st={};};put(c[0]+1,B.lake[2]+1.2);for(let i=0;i<20;i++)g.simLiquids();out.stands=n(T.TIDE)===out.full[1];
+    for(let i=0;i<12;i++)g.updatePlayer(1/60);out.lift=[p.inTide,p.vy>4];
+    const see=(x,y)=>{put(x,y);for(let i=0;i<6;i++)g.updateKeepers(.3);};
+    see(c[0]+1,B.lake[2]+2);out.seenTide=B.tide.seen;
+    // the pines: razor feathers come in gusts
+    const px=B.pine.t[0];see(px+.5,g.surf[px]+1);out.seenPine=B.pine.seen;g.projs.length=0;let feathers=0;for(let i=0;i<400;i++){g.updateKeepers(.1);feathers=Math.max(feathers,g.projs.filter(q=>q.kind==='feather'&&q.hostile).length);}out.feathers=feathers;g.projs.forEach(q=>q.t=1e9);
+    // a burning crease hurts whoever stands on it while it breathes
+    const[bx,by]=B.burn.t[0];see(bx+.5,by);out.seenBurn=B.burn.seen;let hot=0,cold=0;for(let i=0;i<60;i++){put(bx+.5,by);g.updateKeepers(.45);if(p.hp<p.max)hot++;else cold++;g.setWorldClock(g.worldClock+.1);}out.burns=[hot>0,cold>0];
+    // beaten: each waits for you to come back
+    put(g.SPAWNX,g.surf[g.SPAWNX]+1);g.quests.crane=g.quests.lev=g.quests.folio=true;for(let i=0;i<10;i++)g.updateKeepers(.3);out.waits=[B.pine.done,B.tide.done,B.burn.done];out.kept=count();return out;});
+  for(const k of[0,1,2]){expect(r.start[k]).toBeGreaterThan(0);expect(r.full[k]).toBeGreaterThan(r.start[k]);}
+  expect([r.lessTrunks,r.walled,r.stands]).toEqual([true,true,true]);expect(r.lift).toEqual([true,true]);expect([r.seenTide,r.seenPine,r.seenBurn]).toEqual([1,1,1]);
+  expect(r.feathers).toBeGreaterThan(0);expect(r.burns).toEqual([true,true]);expect(r.waits).toEqual([1,1,1]);expect(r.kept).toEqual(r.full);
+  const h=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,{T}=g,out={};await g.save();g.loadWorld(await g.storedSave());g.setState('paused');const B=g.BIO,flat=__n(T.FLATP),blooms=__n(T.CROP),tr=__n(T.TRUNK);
+    const visit=(x,y,k)=>{p.x=x;p.y=y;p.dead=false;for(let i=0;i<80&&!(B[k].done===2&&i>70);i++)g.updateKeepers(.3);};
+    visit(B.pine.t[0]+.5,g.surf[B.pine.t[0]]+1,'pine');visit(B.lake[0],B.lake[2]+1,'tide');visit(B.burn.t[0][0]+.5,B.burn.t[0][1],'burn');
+    out.done=[B.pine.done,B.tide.done,B.burn.done];out.left=[__n(T.FLATP),__n(T.TIDE),__n(T.BTEAR)];out.stood=__n(T.TRUNK)-tr>=flat*3;out.blooms=__n(T.CROP)>blooms;out.calm=[g.keeperCalm('snow'),g.keeperCalm('lake')];
+    await g.save();const s=await g.storedSave(),sv=typeof s==='string'?JSON.parse(s):s;
+    // older saves get the damage on load, unless that keeper is already beaten
+    for(const k of['pine','tide','burn'])delete sv.bio[k];g.loadWorld(structuredClone(sv));out.beaten=[g.BIO.pine,g.BIO.tide,g.BIO.burn];
+    for(const k of['crane','lev','folio'])delete sv.quests[k];g.loadWorld(structuredClone(sv));out.old=[__n(T.FLATP),__n(T.TIDE),__n(T.BTEAR)].map(v=>v>0);return out;});
+  expect(h).toEqual({done:[2,2,2],left:[0,0,0],stood:true,blooms:true,calm:[true,true],beaten:[null,null,null],old:[true,true,true]});
+});
+
 test('Lumi joins at the first dusk',async({page})=>{
   await boot(page);
   await newSmallWorld(page);

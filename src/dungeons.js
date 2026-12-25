@@ -296,7 +296,7 @@ function stamp(key,x0,L){const dg=DUNGEONS[key],rows=dg.rows,h=rows.length,w=row
     tiles[i]=t;meta[i]=m;walls[i]=wl;}
   const box=([c0,r0,c1,r1])=>{const[a,b]=at(c0,r1),[cc,d]=at(c1,r0);return[a,b,cc,d];};o.rooms={};for(const k in dg.rooms)o.rooms[k]=box(dg.rooms[k]);
   if(fq.Q&&fq.q)o.fold=[[...fq.Q,...fq.q]];return o;}
-const NATURAL=new Set([T.AIR,T.GRASS,T.DIRT,T.STONE,T.SAND,T.SNOW,T.ICE,T.TUFT,T.FLOWER,T.FLOWER2,T.MUSH,T.BLOOM,T.TRUNK,T.COPPER,T.IRON,T.GOLD,T.CROP,T.DRIFT,T.GEL,T.RUBBLE]);
+const NATURAL=new Set([T.AIR,T.GRASS,T.DIRT,T.STONE,T.SAND,T.SNOW,T.ICE,T.TUFT,T.FLOWER,T.FLOWER2,T.MUSH,T.BLOOM,T.TRUNK,T.COPPER,T.IRON,T.GOLD,T.CROP,T.DRIFT,T.GEL,T.FLATP,T.RUBBLE]);
 // Dungeons are planned at generation (gen) and, for saves made before the Clocktower existed, the first time the save loads.
 // A spot must be fairly flat on top, away from the town, the Ink Lake, the camps and the other dungeons, and a sunk dungeon
 // must end above the Pressed Deep. On load it must also be untouched natural ground and rock (no placed walls, chests or builds),

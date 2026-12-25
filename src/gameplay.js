@@ -16,7 +16,7 @@ import {
   guideEv,trickAt,dismount,MOUNTS,petS,toggleMount,togglePet,NDL,emit,dashPress,loreChest,readMural,PF,lookColors,SHEETS,canvasTex,fullSet,setOn,setMul,SETS,
   openPack,openBinder,
   makeRig,rigFree,playerLook,playerRigKind,dipFx,skidFx,jumpFx,landFx,feelUpdate,hitConfirm,HITFLASH_T,slowMo,
-  calmMeadow,inGlue,
+  calmMeadow,inGlue,keeperCalm,
 } from './game.js';
 
 // ================= gameplay =================
@@ -30,7 +30,7 @@ export function breakTile(x,y,drop=true){const i=idx(x,y),t=tiles[i];if(t===T.AI
   if(t===T.CROP){const m=meta[i],ty=Math.min(4,m>>2),st=m&3;setTile(x,y,T.AIR);if(drop){if(st>=2){dropItem(HERBS[ty][0],randi(1,2),x+.5,y+.5);dropItem(SEEDIDS[ty],randi(1,3),x+.5,y+.5);stat('harvests');fcount('harvest');}else dropItem(SEEDIDS[ty],1,x+.5,y+.5);}burst(x+.5,y+.5,['#5aa83c','#86d15f'],6,3);SFX.dig();return true;}
   if(t===T.RARE){const m=meta[i],ty=Math.min(3,m>>2),st=m&3;setTile(x,y,T.AIR);if(drop){if(st>=2){dropItem(RARE[ty][0],1,x+.5,y+.5);dropItem(RSEEDS[ty],randi(1,2),x+.5,y+.5);stat('harvests');fcount('harvest');}else dropItem(RSEEDS[ty],1,x+.5,y+.5);}burst(x+.5,y+.5,[RARECOL[ty],'#86d15f'],6,3);SFX.dig();return true;}
   if(t===T.THIN){setTile(x,y,T.INK);burst(x+.5,y+.5,['#cfe8f5','#fbf8f0','#8fb8d0'],10,4);SFX.brk();supportCheck(x,y);return true;}
-  if(drop&&t===T.GEL&&Math.random()<.35)dropItem('gel',1,x+.5,y+.5);
+  if(drop&&t===T.GEL&&Math.random()<.35)dropItem('gel',1,x+.5,y+.5);if(drop&&t===T.FLATP)dropItem('wood',Math.max(1,meta[i]),x+.5,y+.5);
   if(drop&&t===T.TUFT&&Math.random()<.07)dropItem('seed_sun',1,x+.5,y+.5);if(drop&&t===T.BLOOM&&Math.random()<.12)dropItem('seed_frost',1,x+.5,y+.5);
   if(t===T.CHEST){const box=chests.get(i);if(box&&box.some(Boolean)){toast('Empty the chest before breaking it.','bad');return false;}chests.delete(i);}
   if(t===T.TRUNK){let by=y;while(tileAt(x,by-1)===T.TRUNK)by--;let ty=by,n=0;while(tileAt(x,ty)===T.TRUNK){setTile(x,ty,T.AIR);burst(x+.5,ty+.5,['#7b5234','#5a3a22'],4,3);n++;ty++;}
@@ -384,7 +384,7 @@ export function updateWeather(dt){weatherT-=dt;if(weatherT<=0){const r=weather!=
 // and spells, light-giving partners and pets, fallen stars, a torch in the player's hand, and light tiles near the
 // camera (LTILE: color, radius, strength), which flicker unless reduced motion is on. The tile scan runs 4 times a second of real time (el).
 const LTILE={[T.TORCH]:[1,.72,.38,7,.32,1],[T.CANDLE]:[1,.8,.5,5,.26,1],[T.LANTERNP]:[1,.62,.55,6,.28,.4],[T.FURNACE]:[1,.55,.25,6,.3,1],[T.ALTAR]:[.75,.45,1,6,.35,.3],
-  [T.LAVA]:[1,.45,.15,7,.42,.5],[T.EMBERORE]:[1,.5,.2,3,.28,.6],[T.FOIL]:[.82,.76,1,3,.3,.2],[T.MUSH]:[1,.62,.32,3,.18,.2],[T.HEART]:[1,.42,.5,3,.24,.3],[T.ALCHEMY]:[.6,1,.7,3,.2,.3],
+  [T.LAVA]:[1,.45,.15,7,.42,.5],[T.BTEAR]:[1,.5,.2,4,.3,.8],[T.EMBERORE]:[1,.5,.2,3,.28,.6],[T.FOIL]:[.82,.76,1,3,.3,.2],[T.MUSH]:[1,.62,.32,3,.18,.2],[T.HEART]:[1,.42,.5,3,.24,.3],[T.ALCHEMY]:[.6,1,.7,3,.2,.3],
   // the dungeons' glowing doors and the Observatory's telescope
   [T.STACKS]:[.75,.5,1,3,.22,.3],[T.SCOPE]:[1,.85,.5,4,.22,.2],[T.STARDOOR]:[1,.9,.5,4,.26,.3],[T.WELLDOOR]:[.6,.45,1,4,.26,.3]};
 let lScan=0,lTiles=[];
@@ -442,7 +442,7 @@ function jumpFired(){const p=player;p.jumpCut=true;p.jumpT=0;p.takeT=TAKE_T;jump
 // a platform within 3 rows under the feet: holding down drops through it, so no fast-fall there
 function platBelow(p){const y=Math.floor(p.y+1e-3);for(let x=Math.floor(p.x-p.w/2);x<=Math.floor(p.x+p.w/2);x++)for(let d=0;d<=3;d++)if(tileAt(x,y-d)===T.PLATFORM)return true;return false;}
 export function updatePlayer(dt){const p=player;updateGhosts(dt);updateRune();setCheck();updateDashHud(dt);updateDrawHud();if(p.dead){p.dashT=0;updateTool(null);updateShield(dt);updateNock();dieAnim(dt);p.deadT-=dt;$('deadTxt').textContent=`Refolding in ${Math.max(0,Math.ceil(p.deadT))}…`;if(p.deadT<=0)respawn();return;}
-  const cx=Math.floor(p.x);const lt=tileAt(cx,Math.floor(p.y+.7));p.inLiq=TP[lt].liq?lt:0;p.inGel=tileAt(cx,Math.floor(p.y+.1))===T.GEL;
+  const cx=Math.floor(p.x);const lt=tileAt(cx,Math.floor(p.y+.7));p.inTide=lt===T.TIDE;p.inLiq=p.inTide?T.INK:TP[lt].liq?lt:0;p.inGel=tileAt(cx,Math.floor(p.y+.1))===T.GEL;
   if(p.inLiq===T.INK&&!p.wasInk)stat('swims');if((p.inLiq===T.INK)!==!!p.wasInk)dipFx(!!p.wasInk);p.wasInk=p.inLiq===T.INK;
   if(p.inLiq===T.LAVA&&!hasBuff('fire')){if(p.inv_t<=0)hurtPlayer(30,p.x-p.face,null,'fire');burst(p.x,p.y+.5,['#ff8a3d','#ffd66b'],1,2,{grav:-4,bright:1});}
   const hooked=hook.state===2;
@@ -492,7 +492,7 @@ export function updatePlayer(dt){const p=player;updateGhosts(dt);updateRune();se
   else if(!hooked){const fly=hasAcc('fly')&&held('jump')&&!p.onGround&&!p.inLiq&&!p.flat&&p.flyT>0&&p.vy<9;p.flying=fly;if(fly)p.jumpCut=false;
     // plain gravity is shaped: lighter at the top of a held jump, heavier falling, heavier still fast-falling (down held, no platform
     // below to drop through). The Feather glide, swimming and the Wings keep their own terms.
-    if(hasBadge('feather')&&held('jump')&&p.vy<-4&&!p.inLiq){p.vy-=52*dt;p.vy=Math.max(p.vy,-4);}else if(p.inLiq){p.vy-=16*dt;if(held('jump'))p.vy=Math.min(p.vy+34*dt,6);if(p.vy<-5)p.vy=-5;}
+    if(hasBadge('feather')&&held('jump')&&p.vy<-4&&!p.inLiq){p.vy-=52*dt;p.vy=Math.max(p.vy,-4);}else if(p.inTide)p.vy=Math.min(p.vy+55*dt,15);else if(p.inLiq){p.vy-=16*dt;if(held('jump'))p.vy=Math.min(p.vy+34*dt,6);if(p.vy<-5)p.vy=-5;}
     else{let g=1,cap=FALL_CAP;if(!fly){if(Math.abs(p.vy)<APEX_V&&held('jump')&&!p.onGround)g=APEX_G;else if(p.vy<0&&!p.onGround){g=FALL_G;if(dnH&&!platBelow(p)){g=FFALL_G;cap=FFALL_CAP;}}}p.vy-=52*g*dt;if(p.vy<-cap)p.vy=-cap;}
     // Clockwork Wings (the Folded Clocktower's reward): hold jump in mid-air to fly until the spring runs down; it rewinds on the ground
     if(fly){p.flyT-=dt;p.vy=Math.min(9,p.vy+(p.vy<0?130:95)*dt);if(Math.random()<dt*24)burst(p.x-p.face*.3,p.y+1.1,['#e0b04a','#fbf8f0','#c9a24a'],1,1.5,{grav:4,life:.5});if(p.flyT<=0)SFX.rustle(.12,.4);}}
@@ -695,6 +695,7 @@ export function spawnLogic(dt){spawnT-=dt;if(spawnT>0)return;spawnT=.9;const p=p
   else type=night?pick(['zombie','zombie','eye','eye','slime','crumple']):pick(['slime','slime','slime','crumple','toadstool']);
   // the King Slime's loose gel draws slimes, and the meadow it lets go of stays calmer by day (keepers.js)
   if(!lay&&!under&&bio==='forest'){if(inGlue(p.x)&&Math.random()<.6)type=pick(['slime','slime','bslime']);else if(!night&&calmMeadow(p.x)&&Math.random()<.5)return;}
+  if(!lay&&!under&&!night&&keeperCalm(bio)&&Math.random()<.35)return;
   // a Monster Migration (events.js) brings another biome's foes into this one
   mig=lay?null:migPick(bio,under,night);if(mig)type=mig;
   // awakened worlds: pages bleed together, so foes from other regions turn up anywhere
