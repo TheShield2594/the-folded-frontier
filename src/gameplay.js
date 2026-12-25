@@ -17,6 +17,8 @@ import {
   openPack,openBinder,
   makeRig,rigFree,playerLook,playerRigKind,dipFx,skidFx,jumpFx,landFx,feelUpdate,hitConfirm,HITFLASH_T,slowMo,
   calmMeadow,inGlue,keeperCalm,
+  stitchFoe,ripMul,seamNow,bossSeam,
+  arcNow,arcPerk,emberCatch,
 } from './game.js';
 
 // ================= gameplay =================
@@ -64,7 +66,7 @@ export function hurtEnemy(e,dmg,dir,kb=5,crit=false,elem=null){if(e.dying)return
   const cracked=e.broke>worldClock;if(e.type==='scarab'&&!cracked&&e.act!=='open'&&dir===-e.face&&player.y<e.y+e.h-.3){dmg*=.15;kb*=.3;floatText(e.x,e.y+e.h+.4,'clink!','miss');tone(1400,1100,.07,'square',.06);}
   let tag=null;if(elem){if((e.weak||e.d.weak)===elem){dmg*=1.5;tag='weak';stat('weakhits');}else if((e.res||e.d.res)===elem){dmg*=.5;tag='res';}}if(e.st&&e.st.soak>0)dmg*=1.25;
   if(e.trait==='armored'&&!crit&&!cracked&&tag!=='weak'){dmg*=.5;kb=0;if(!(e.tagT>0)){e.tagT=.8;floatText(e.x,e.y+e.h+.6,'armored','miss');}tone(1300,1000,.06,'square',.05);}
-  if(e.elite)kb*=e.trait==='giant'?.15:.5;if(hasBadge('power'))dmg*=1.15;if(hasBuff('fed'))dmg*=1.05;if(hasBuff('charged')||(hasBuff('lunar')&&isNight()))dmg*=1.1;const real=Math.max(1,Math.round(dmg-(cracked?0:e.d.def/2)));e.hp-=real;e.flash=.12;e.vx=dir*kb*(e.d.boss?.25:1);if(!e.d.fly||true)e.vy=Math.max(e.vy,e.d.boss?2:5);
+  if(e.elite)kb*=e.trait==='giant'?.15:.5;if(hasBadge('power'))dmg*=1.15;if(hasBuff('fed'))dmg*=1.05;if(hasBuff('charged')||(hasBuff('lunar')&&isNight()))dmg*=1.1;const real=Math.max(1,Math.round((dmg-(cracked?0:e.d.def/2))*ripMul(e)));e.hp-=real;e.flash=.12;e.vx=dir*kb*(e.d.boss?.25:1);if(!e.d.fly||true)e.vy=Math.max(e.vy,e.d.boss?2:5);
   floatText(e.x,e.y+e.h,crit?real+'!':real,crit?'crit':tag==='weak'?'weak':'');if(tag&&!(e.tagT>0)){e.tagT=1.2;floatText(e.x,e.y+e.h+.6,tag==='weak'?'weak!':'resist',tag==='weak'?'tag '+elem:'miss');}burst(e.x,e.y+e.h/2,e.d.col,5,4);emit('hit',e.x-dir*e.w*.3,e.y+e.h/2,{n:crit?9:5});SFX.hit();if(crit)rumble(.3,.25,70);else rumble(.15,0,40);shake(crit?.25:.1);hitPause(crit?.09:.04);e.hpShow=3;
   if(e.hp<=0)killEnemy(e);else if(elem&&tag!=='res')applyStatus(e,elem,real);}
 // a boss's last hit starts its defeat sequence (updateEnemies holds it for DEFEAT_T, then kills it for real and the loot drops)
@@ -116,14 +118,14 @@ const PARRY_W=.2,COUNTER_W=.9;
 function parry(src){const p=player;p.inv_t=.35;p.parryT=.3;p.counterT=COUNTER_W;p.parryOK=false;p.shieldFlash=.3;stat('parries');const cx=p.x+p.face*.7,cy=p.y+1.1;
   floatText(cx,p.y+2.4,'PARRY!','nice');SFX.parry();rumble(.6,.5,110);hitPause(.12);slowMo(.25);shake(.22);if(src&&src.x!=null)kick(src.x-p.x,0,.2);punch();burst(cx,cy,['#fff3c0','#f1c04f','#fbf8f0'],18,7,{grav:0,life:.35,bright:1});$('vig').classList.add('parry');setTimeout(()=>$('vig').classList.remove('parry'),200);
   if(src.k){const sp=Math.hypot(src.vx,src.vy)*1.2;src.hostile=false;src.src='parry';src.hit=new Set();src.dmg*=1.5;src.t=0;src.vx=p.face*Math.max(Math.abs(src.vx),sp*.8);src.vy=-src.vy*.5;return;}
-  const e=src.parent||src;if(e.dying)return;e.stun=e.d.boss?.5:1.4;e.vx=(e.x>p.x?1:-1)*(e.d.boss?2:9);if(!e.d.fly)e.vy=Math.max(e.vy,5);e.flash=.2;burst(e.x,e.y+e.h+.2,['#fff3c0','#ffe58a'],8,2,{grav:0,life:.6,bright:1});}
+  const e=src.parent||src;if(e.dying)return;e.stun=e.d.boss?.5:1.4;e.vx=(e.x>p.x?1:-1)*(e.d.boss?2:9);if(!e.d.fly)e.vy=Math.max(e.vy,5);e.flash=.2;burst(e.x,e.y+e.h+.2,['#fff3c0','#ffe58a'],8,2,{grav:0,life:.6,bright:1});stitchFoe(e);}
 export function hurtPlayer(dmg,from,src,elem){if(player.dead)return;if(player.dashI>0){if(!player.dodged){player.dodged=true;floatText(player.x,player.y+2.1,'DODGE!','nice');stat('dodges');}return;}if(player.inv_t>0)return;
   let blk=0;if(player.blocking&&src&&(from-player.x)*player.face>-.25){if(player.parryOK&&player.blockT<PARRY_W*niceW()){parry(src);return 'parry';}blk=(shieldItem()||{block:0}).block;}
   if(hasBadge('close')&&player.hp<player.max*.25&&Math.random()<.25){player.inv_t=.5;floatText(player.x,player.y+2,'MISS!','nice');return;}let real=Math.max(1,Math.round(dmg*(1-blk)-defense()/2));if(hasBadge('last')&&player.hp<player.max*.2)real=Math.max(1,Math.round(real/2));player.hp-=real;player.inv_t=.7;player.regenT=0;const kb=blk?.35:1;player.vx=(player.x<from?-1:1)*7*kb;player.vy=7*kb;
   floatText(player.x,player.y+2,real,'p');if(blk){SFX.block();rumble(.2,.3,60);shake(.1);hitPause(.04);burst(player.x+player.face*.6,player.y+1.1,['#fbf8f0','#dcd3c2','#ffe58a'],8,4,{grav:0,life:.3});stat('blocks');}
   else{player.hurtT=.3;player.hurtBack=from!=null&&(from-player.x)*player.face<0;SFX.hurt();{const f=.5+Math.min(.5,real/player.max*2);rumble(.4*f,.6*f,140);}shake(.2+Math.min(.35,real/player.max*1.5)+(src&&src.d&&src.d.boss?.3:0));if(from!=null)kick(player.x-from||player.face,.25,.3);hitPause(.06);$('vig').classList.add('hurt');setTimeout(()=>$('vig').classList.remove('hurt'),180);burst(player.x,player.y+1,['#d4483b','#fbf8f0'],6,4);if(elem)playerStatus(elem);}
   if(player.hp<=0){player.hp=0;die();}}
-function die(){rumble(.8,1,500);dismount(true);player.dead=true;player.deadT=4;player.dieT=0;player.swing=null;player.draw=null;const lost=Math.floor(player.coins*.25);player.coins-=lost;updateCoins();SFX.die();stat('deaths');$('dead').hidden=false;if(lost)toast(`Dropped ${lost} coins in the tumble.`,'bad');}
+function die(){if(emberCatch())return;rumble(.8,1,500);dismount(true);player.dead=true;player.deadT=4;player.dieT=0;player.swing=null;player.draw=null;const lost=Math.floor(player.coins*.25);player.coins-=lost;updateCoins();SFX.die();stat('deaths');$('dead').hidden=false;if(lost)toast(`Dropped ${lost} coins in the tumble.`,'bad');}
 function respawn(){endDie();player.dead=false;player.dashT=player.dashCD=player.dashI=0;player.st={};player.draw=null;player.blocking=player.blockOn=false;player.hp=player.max;player.x=player.spawn.x;player.y=player.spawn.y;player.vx=player.vy=0;player.mesh.visible=true;$('dead').hidden=true;player.inv_t=2;}
 // the death pose: the player buckles (the 'ko' face), tips over backward for DIE_T seconds, then bursts into scraps and the sheet hides until respawn
 const DIE_T=.7;
@@ -135,7 +137,7 @@ export function endDie(){const p=player;p.dieT=null;if(p.mesh){p.mesh.rotation.z
 export function playerCheer(t=1.2){if(!player.dead)player.cheerT=Math.max(player.cheerT||0,t);}
 export function quickHeal(){if(player.potT>0){toast(`Potion sickness: wait ${Math.ceil(player.potT)}s.`,'bad');return;}const k=player.inv.findIndex(s=>s&&s.id==='potion');if(k<0){toast('No healing potions.','bad');return;}const s=player.inv[k];s.n--;if(!s.n)player.inv[k]=null;setInvDirty(true);heal(60*(hasBadge('dip')?1.5:1));player.potT=30;SFX.potion();}
 export function heal(n){const h=Math.min(n,player.max-player.hp);player.hp+=h;floatText(player.x,player.y+2,'+'+Math.round(h),'heal');burst(player.x,player.y+1,['#9be27d','#fbf8f0'],10,3,{grav:-2});}
-export let hitStop=0;function hitPause(t){if(SET.hitstop)hitStop=Math.max(hitStop,t);}
+export let hitStop=0;export function hitPause(t){if(SET.hitstop)hitStop=Math.max(hitStop,t);}
 // camera feel (issue #136; view.js applies them): shake(a) adds trauma (up to 1), and the offset grows with trauma squared, so a
 // light hit barely moves the camera and a boss's slam hits hard; kick(dx, dy, a) shoves it about a tiles along the hit and
 // springs back; punch() a brief zoom in. Settings > Screen shake off, or reduced motion, turns all three off.
@@ -415,7 +417,7 @@ function rebuildCamp(c){const{x0,L}=c;const st=(x,y,t,m=0)=>setTile(x,y,t,m);
   st(x0+3,L+1,T.TABLE);st(x0+4,L+1,T.CHAIR);st(x0+6,L+3,T.TORCH);st(x0+7,L+1,T.BENCH);setTile(c.sx,c.sy,T.SIGN,1);c.done=true;
   popUp();SFX.nice();toast('Camp rebuilt! It is now a signpost for fast travel, and a home for a new townsperson.','gold');stat('camps');}
 export function travelTo(x,y){const p=player;p.x=x+.5;p.y=y;p.vx=p.vy=0;hook.state=0;camT.x=p.x;camT.y=p.y+1;burst(p.x,p.y+1,['#fbf8f0','#f1c04f'],30,6,{grav:0});popUp();SFX.nice();setInv(false);}
-function interact(){if(askNow())return;const tx=Math.floor(mouse.wx),ty=Math.floor(mouse.wy);
+function interact(){if(askNow()||seamNow()||arcNow())return;const tx=Math.floor(mouse.wx),ty=Math.floor(mouse.wy);
   {const n=npcs.find(n=>Math.abs(mouse.wx-n.x)<.8&&mouse.wy>n.y-.2&&mouse.wy<n.y+2);if(n){if(Math.abs(n.x-player.x)<6)talkTo(n);else toast(`Get closer to talk to the ${NPCDEF[n.type].name}.`);return;}}
   if(!reachOK(tx,ty,6.5))return;const i=idx(tx,ty),t=tileAt(tx,ty);
   if(t===T.PEEL){peelAt(tx,ty);return;}
@@ -506,7 +508,7 @@ export function updatePlayer(dt){const p=player;updateGhosts(dt);updateRune();se
   p.squash=Math.max(0,(p.squash||0)-dt);p.takeT=Math.max(0,(p.takeT||0)-dt);
   if(p.y<-5){p.hp=0;die();}
   p.manaT=(p.manaT||0)+dt;if(p.manaT>.8&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+dt*(3+p.maxMana*.05)*(Math.abs(p.vx)<.5?1.6:1)*(setOn('weave')?2:1));
-  p.inv_t-=dt;p.potT=Math.max(0,p.potT-dt);p.stompWin-=dt;p.regenT+=dt;if(p.regenT>5&&p.hp<p.max){p.hp=Math.min(p.max,p.hp+dt*(p.regenT>12?3:1));}if(hasBadge('happy')&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+dt);const rg=(hasBuff('regen')?2:0)+(hasBuff('lunar')&&isNight()?3:0)+(hasBuff('fed')?.5:0)+(hasAcc('nightregen')&&isNight()?1:0);if(rg&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+rg*dt);
+  p.inv_t-=dt;p.potT=Math.max(0,p.potT-dt);p.stompWin-=dt;p.regenT+=dt;if(p.regenT>5&&p.hp<p.max){p.hp=Math.min(p.max,p.hp+dt*(p.regenT>12?3:1));}if(hasBadge('happy')&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+dt);const rg=(hasBuff('regen')?2:0)+(hasBuff('lunar')&&isNight()?3:0)+(hasBuff('fed')?.5:0)+(hasAcc('nightregen')&&isNight()?1:0)+(arcPerk('lumi',1)&&isNight()?1.5:0);if(rg&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+rg*dt);
   for(const k in p.buffs){p.buffs[k]-=dt;if(p.buffs[k]<=0){delete p.buffs[k];toast(`${BUFFS[k][0]} wore off.`);}}
   updatePlayerStatus(dt);if(p.dead){updateTool(null);return;}
   if(wind&&!p.onGround&&hook.state!==2&&!p.inLiq)p.vx+=wind*dt*3;
@@ -623,7 +625,7 @@ const PHASE_MSG={mainspring:['The Mainspring winds itself tighter!','The Mainspr
   lev:['The Inkwell Leviathan churns the ink!','The Leviathan comes unbound!'],folio:['The Charred Folio turns to a new chapter!','The Folio\'s last pages catch fire!'],unfolded:['The Unfolded creases sharply!','The Unfolded tears itself open!']};
 export function bossPhase(e,ph){e.phase=ph;e.act='phase';e.at=1.3;e.stun=0;SFX.tear();rumble(.6,1,400);shake(.45);hitPause(.15);burst(e.x,e.y+e.h/2,e.d.col.concat(['#fbf8f0','#e9dcc0']),40,8,{grav:6,life:1.2});
   bossPhaseFx(e,ph);const m=PHASE_MSG[e.type];if(m)toast(m[ph-1],'bad');const bb=$('boss');bb.classList.remove('p1','p2');bb.classList.add('p'+ph);}
-function bossRefold(e){const p=player,ph=e.phase;e.act=null;e.cd=.6;e.at=0;SFX.refold();shake(.3);const cy=e.y+e.h/2;for(let k=0;k<24;k++){const a=k/24*Math.PI*2;burst(e.x+Math.cos(a)*e.w*.6,cy+Math.sin(a)*e.h*.6,['#fbf8f0','#fff3c0'],1,2,{grav:0,life:.5,bright:1});}
+function bossRefold(e){bossSeam(e);const p=player,ph=e.phase;e.act=null;e.cd=.6;e.at=0;SFX.refold();shake(.3);const cy=e.y+e.h/2;for(let k=0;k<24;k++){const a=k/24*Math.PI*2;burst(e.x+Math.cos(a)*e.w*.6,cy+Math.sin(a)*e.h*.6,['#fbf8f0','#fff3c0'],1,2,{grav:0,life:.5,bright:1});}
   const dx=p.x-e.x;if(!p.dead&&Math.abs(dx)<e.w/2+3&&Math.abs(p.y+.9-cy)<e.h/2+3){p.vx=(dx>=0?1:-1)*12;p.vy=9;}
   if(e.type==='king')for(let k=0,n=ph>=2?5:3;k<n;k++){const s=spawnEnemy('bslime',e.x+rand(-1,1),e.y+1);s.vy=10;s.vx=rand(-6,6);}}
 // from 50% the King Slime's landings fling gel; its every-third leap at 25% also shakes the ground under you
@@ -695,7 +697,7 @@ export function spawnLogic(dt){spawnT-=dt;if(spawnT>0)return;spawnT=.9;const p=p
   else type=night?pick(['zombie','zombie','eye','eye','slime','crumple']):pick(['slime','slime','slime','crumple','toadstool']);
   // the King Slime's loose gel draws slimes, and the meadow it lets go of stays calmer by day (keepers.js)
   if(!lay&&!under&&bio==='forest'){if(inGlue(p.x)&&Math.random()<.6)type=pick(['slime','slime','bslime']);else if(!night&&calmMeadow(p.x)&&Math.random()<.5)return;}
-  if(!lay&&!under&&!night&&keeperCalm(bio)&&Math.random()<.35)return;
+  if(!lay&&!under&&!night&&keeperCalm(bio)&&Math.random()<.35)return;if(!lay&&!under&&night&&arcPerk('lumi',0)&&Math.random()<.3)return;
   // a Monster Migration (events.js) brings another biome's foes into this one
   mig=lay?null:migPick(bio,under,night);if(mig)type=mig;
   // awakened worlds: pages bleed together, so foes from other regions turn up anywhere

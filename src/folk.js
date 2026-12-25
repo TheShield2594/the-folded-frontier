@@ -3,6 +3,7 @@
 import {
   addItem,angler,BIO,BIONAME,checkAch,countItem,dropItem,icon,ITEMS,NPCDEF,npcs,pick,player,quests,
   lore,removeItem,renderQuests,setInvDirty,SFX,stat,surf,T,toast,townLevel,visited,W,palEv,season,worldDay,FISH,
+  arcText,
 } from './game.js';
 
 // ================= folk =================
@@ -43,7 +44,7 @@ function questHTML(type){const list=SIDEQ.filter(q=>q.npc===type);if(!list.lengt
     break;}
   const done=list.filter(q=>folk.q[q.id]===2);if(done.length)h+=`<p class="hint">Done: ${done.map(q=>'✓ '+q.n).join(' · ')}</p>`;if(!h)h='<p class="hint">No favors to ask right now.</p>';return h;}
 // the NPC's side panel: what they just said, their side quests and (for the Curator) the museum
-export function folkHTML(type,line){return (line?`<div class="sideTip talk"><b>${NPCDEF[type].name}</b>${line}</div>`:'')+questHTML(type)+(type==='curator'?museumHTML():'');}
+export function folkHTML(type,line){return (line?`<div class="sideTip talk"><b>${NPCDEF[type].name}</b>${line}</div>`:'')+(arcText(type)?`<div class="sideTip quest">${arcText(type)}</div>`:'')+questHTML(type)+(type==='curator'?museumHTML():'');}
 export function sideJournal(){const act=SIDEQ.filter(q=>folk.q[q.id]===1);return act.length?'<b class="sj">Side quests</b>'+act.map(q=>`<div class="side"><i></i>${q.n} <small>(${NPCDEF[q.npc].name})</small></div>`).join(''):'';}
 
 // Memory lines: [key, who ('*' for anyone, or space-separated NPC types), when, line]. Each NPC says each
@@ -100,7 +101,7 @@ const MEMORY=[
   ['r_obs','scout curator',()=>!!quests.folio,'{surprised}At night I see a *dome* up among the sky islands, turning like a star chart. {neutral}Folded shut, they say, with its crank sealed where only a ~bone folder~ reaches.'],
   ['r_scrap','guide merchant',()=>!!quests.king,'{neutral}Out past town there\'s an old *scrap mill*, chained shut. {happy}Since the King Slime stopped bouncing, the chain\'s gone slack. Bring a torch, and mind the ~shredders~.'],
   ['r_well','angler curator',()=>!!quests.unfolded,'{surprised}The ink by the lake shore has started to *bubble*. {neutral}There\'s a temple under there, older than the page. The folded tools you carry will all be needed.'],
-  ['r_seam','tinkerer guide',()=>!!quests.crane,'{neutral}Seen the *stitched seams* in the deep rock? Something was sewn away behind them. {happy}A seam ripper from the anvil would open them: iron and a few crane plumes.'],
+  ['r_seam','tinkerer guide',()=>!!quests.crane,'{neutral}Seen the *stitched seams* in the deep rock? Something was sewn away behind them. {happy}A seam ripper opens them. If you have lost yours, the anvil can make one from iron and rope.'],
   ['r_rip','tinkerer painter',()=>!!quests.lev,'{sad}Some caves are torn right through the page. Nothing can stand on a tear. {happy}A *golden needle* could sew it shut, gold and an ink heart and some rope.'],
   ['r_fold','curator guide',()=>!!quests.folio,'{surprised}Those *crease marks* on the cave walls? Fold the page along one and you come out at its partner. {neutral}A ~bone folder~ does it. Fossils make good ones.'],
   ['r_ice','farmer scout angler',()=>season().k==='winter','{happy}The ponds and the lake froze over. You can *walk on the ice!* {neutral}Break a hole in it if you want to fish.'],

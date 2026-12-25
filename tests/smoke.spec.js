@@ -696,7 +696,8 @@ test('paper tricks: seams tear, torn holes stitch and creases fold, only with th
     const hp0=p.hp;p.x=rp[0]+.5;p.y=rp[1]+.3;p.vx=p.vy=0;p.inv_t=0;g.updateTricks(1/30);out.thrown=at(Math.floor(p.x),Math.floor(p.y))!==g.T.RIP&&p.hp===hp0;
     // the map marks explored spots: drawTrickMarks draws into a canvas only once the spot is explored
     const mc=document.createElement('canvas');mc.width=g.W*2;mc.height=g.H*2;const inked=()=>mc.getContext('2d').getImageData(0,0,mc.width,mc.height).data.some(v=>v>0);
-    for(const[x,y]of[[s[0],s[1]+1],[rp[0],rp[1]],[f[0],f[1]],[f[2],f[3]]])g.explored[g.idx(x,y)]=0;g.drawTrickMarks(mc.getContext('2d'),2);out.hiddenOnMap=!inked();g.explored[g.idx(s[0],s[1]+1)]=1;g.drawTrickMarks(mc.getContext('2d'),2);out.onMap=inked();
+    // (the cabin floor's seam is in sight from the start, so it is covered up here too)
+    for(const[x,y]of[[g.BIO.cellar[0],g.BIO.cellar[1]+1],[s[0],s[1]+1],[rp[0],rp[1]],[f[0],f[1]],[f[2],f[3]]])g.explored[g.idx(x,y)]=0;g.drawTrickMarks(mc.getContext('2d'),2);out.hiddenOnMap=!inked();g.explored[g.idx(s[0],s[1]+1)]=1;g.drawTrickMarks(mc.getContext('2d'),2);out.onMap=inked();
     // the guide hints at a trick the first time it is usable: carrying the tool near its spot
     g.SET.hints=true;g.setTut({s:99,seen:{peel:1,pop:1,flat:1}});g.addItem('ripper',1);p.x=s[0]-2+.5;p.y=s[1];for(let y=s[1]-6;y<=s[1]+6;y++)for(let x=s[0]-6;x<=s[0]+6;x++)g.explored[y*g.W+x]=1;g.updateGuide(1);out.hint=document.getElementById('gdT').textContent;g.SET.hints=false;
     g.addItem('needle',1);g.addItem('folder',1);
@@ -826,6 +827,57 @@ test('the Crane\'s pines, the Leviathan\'s lake and the Folio\'s creases fail an
     for(const k of['pine','tide','burn'])delete sv.bio[k];g.loadWorld(structuredClone(sv));out.beaten=[g.BIO.pine,g.BIO.tide,g.BIO.burn];
     for(const k of['crane','lev','folio'])delete sv.quests[k];g.loadWorld(structuredClone(sv));out.old=[__n(T.FLATP),__n(T.TIDE),__n(T.BTEAR)].map(v=>v>0);return out;});
   expect(h).toEqual({done:[2,2,2],left:[0,0,0],stood:true,blooms:true,calm:[true,true],beaten:[null,null,null],old:[true,true,true]});
+});
+
+test('the first paper trick is at home: Lumi brings the Seam Ripper and it opens the cellar under the cabin',async({page})=>{
+  await boot(page);await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,B=g.BIO,out={},[x,y]=B.cellar;
+    g.clearDlg();out.sealed=g.tiles[g.idx(x,y)]===g.T.SEAM&&g.tiles[g.idx(x,y+1)]===g.T.SEAM;out.listed=B.trick.seam.some(s=>s[0]===x&&s[1]===y);
+    p.x=x+.5;p.y=y+2;g.trickAt(g.T.SEAM,x,y+1);out.noTool=g.tiles[g.idx(x,y)]===g.T.SEAM;
+    g.setNightsSeen(1);g.syncPartners();out.tool=g.countItem('ripper');g.trickAt(g.T.SEAM,x,y+1);await new Promise(r=>setTimeout(r,700));out.open=g.tiles[g.idx(x,y)]===g.T.AIR&&g.tiles[g.idx(x,y+1)]===g.T.AIR;
+    // the floor closes again under a plank, and both rooms still count as rooms
+    out.room=!!g.enclosure(x,y+3);out.chest=[...g.chests.values()].some(c=>c.some(s=>s&&s.id==='ironbar'));
+    out.homes=!!g.enclosure(x,y-3);return out;});
+  expect(r).toEqual({sealed:true,listed:true,noTool:true,tool:1,open:true,room:true,chest:true,homes:true});
+});
+
+test('paper tricks in the open: seams tear armor, a dash folds a gap shut and a parry stitches',async({page})=>{
+  await boot(page);await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,out={};g.clearDlg();p.hp=p.max=400;
+    const e=g.spawnEnemy('king',p.x+3,p.y);e.act=null;e.stun=99;e.cd=9;g.bossSeam(e);out.needsTool=!g.seamOn();
+    g.addItem('ripper',1);g.bossSeam(e);out.shows=g.seamOn()===e;p.x=e.x-30;out.far=g.seamNow();p.x=e.x-e.w/2-1;p.y=e.y;const h=e.hp;out.rip=g.seamNow();out.hurt=e.hp<h;out.once=g.seamNow();
+    const hit=(rip)=>{e.ripT=rip?5:0;e.broke=rip?g.worldClock+5:0;const a=e.hp;g.hurtEnemy(e,40,1,0);return a-e.hp;};out.softer=hit(true)>hit(false);g.enemies.splice(0).forEach(q=>g.removeEnemy(q));g.setBoss(null);
+    // a parry pins the attacker only with the needle
+    const z=g.spawnEnemy('zombie',p.x+1,p.y);g.stitchFoe(z);out.noNeedle=!z.sewn;g.addItem('needle',1);g.stitchFoe(z);out.sewn=z.stun>=3;
+    // gaps: 3 to 11 columns fold, narrower and wider don't, and walls stop it
+    const Y=g.H-30,X=g.SPAWNX,put=(x,y,t)=>{g.tiles[y*g.W+x]=t;},gap=w=>{for(let x=X-5;x<X+30;x++)for(let y=Y-6;y<Y+6;y++)put(x,y,0);for(let x=X-4;x<=X;x++)put(x,Y-1,g.T.STONE);for(let x=X+1+w;x<X+w+6;x++)put(x,Y-1,g.T.STONE);p.x=X+.5;p.y=Y;};
+    out.gaps=[2,3,11,12].map(w=>{gap(w);const s=g.foldSpot(1);return s?s[0]-X:0;});gap(6);for(let y=Y-4;y<Y+4;y++)put(X+3,y,g.T.STONE);out.wall=g.foldSpot(1);
+    gap(6);p.onGround=true;p.dashCD=0;out.noFolder=g.foldStep(1);g.addItem('folder',1);out.fold=g.foldStep(1)&&Math.floor(p.x)===X+7&&p.y===Y;p.onGround=true;out.rests=g.foldStep(-1);return out;});
+  expect(r).toEqual({needsTool:true,shows:true,far:false,rip:true,hurt:true,once:false,softer:true,noNeedle:true,sewn:true,gaps:[0,4,12,0],wall:null,noFolder:false,fold:true,rests:false});
+});
+
+test('character arcs: partners fall out with you, wait, and are changed by the answer; so are the townsfolk',async({page})=>{
+  await boot(page);await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,out={};
+    g.clearDlg();g.setNightsSeen(1);for(const k of['king','crane','lev','folio'])g.quests[k]=true;g.syncPartners(true);for(const k of g.PORDER)g.pals.q[k]=2;for(const l of['l1','l2','l3','l4','l5'])g.lore.f[l]=2;
+    g.SET.tspd='instant';g.clearDlg();
+    // play every open conversation to its end, answering c when asked
+    const talk=c=>{let said=0;for(let i=0;i<60&&g.dlgBusy();i++){g.updateDlg(5);if(!g.talking())continue;said++;if(!document.getElementById('dlgAsk').hidden){out.asked=(out.asked||0)+1;g.dlgNext(true);out.stays=g.talking();g.dlgPick(c);if(g.talking()){const t=performance.now()+360;while(performance.now()<t);g.dlgPick(c);}}else g.dlgNext(true);}return said;};
+    const tick=()=>{g.enemies.splice(0).forEach(q=>g.removeEnemy(q));p.onGround=true;p.dead=false;g.updateArcs(5);};
+    const bed=[g.SPAWNX+.5,p.y],B=g.BIO,places={lumi:()=>{g.setWorldTime(23);p.x=bed[0];p.y=bed[1];},snip:()=>{g.setWorldTime(12);p.x=B.glue?B.glue.c:g.SPAWNX+60;p.y=g.surf[Math.floor(p.x)]+1;},smudge:()=>{p.x=B.lake[0]-B.lake[1]-3;p.y=B.lake[2]+2;},ember:()=>{p.x=g.SPAWNX;p.y=8;}};
+    out.arcs={};for(const[k,c]of[['lumi',0],['snip',1],['smudge',1],['ember',0]]){const o=[];g.setPartner(k);p.x=bed[0];p.y=bed[1];g.setWorldTime(12);tick();talk(0);o.push(g.arcStage(k));
+      places[k]();tick();talk(0);o.push(g.arcStage(k),g.palAway(k),p.partner!==k);g.setPartner(k);o.push(p.partner!==k,g.arcNear());
+      if(k==='lumi'){await g.save();out.saved=(await g.storedSave()).pals.a.lumi;}
+      g.arcNow();talk(c);o.push(g.arcStage(k),p.partner===k,g.arcPerk(k,c),g.arcPerk(k,1-c));g.pals.d[k]=-9;p.x=bed[0];p.y=bed[1];tick();talk(0);o.push(g.arcStage(k));out.arcs[k]=o.join();}
+    // Ember catches you once a day
+    p.hp=0;out.caught=[g.emberCatch(),p.hp>0,g.emberCatch()].join();
+    // townsfolk: they ask, then the answer, then what came of it
+    Object.assign(g.folk.q,{supper:2,regions:2,exhibit:2});g.BIO.seen={sky:1};out.town={};
+    for(const[k,c]of[['farmer',0],['scout',0],['curator',1]]){const n=g.makeNPC(k,p.x,p.y,null),o=[];o.push(g.arcTalk(n));talk(0);o.push(g.arcStage(k));if(k==='farmer'){o.push(g.arcTalk(n));g.addItem('moonink',6);}g.arcTalk(n);talk(c);o.push(g.arcStage(k),g.arcPerk(k,c));g.pals.d[k]=-9;g.arcTalk(n);talk(0);o.push(g.arcStage(k),g.arcTalk(n));out.town[k]=o.join();}
+    out.ink=g.countItem('moonink');await g.save();out.end=Object.values((await g.storedSave()).pals.a).join();return out;});
+  const arc='1,2,true,true,true,true,3,true,true,false,4';
+  expect(r.arcs).toEqual({lumi:arc,snip:arc,smudge:arc,ember:arc});expect(r.saved).toBe(2);expect(r.stays).toBe(true);expect(r.asked).toBe(7);expect(r.caught).toBe('true,true,false');
+  expect(r.town).toEqual({farmer:'true,1,false,3,true,4,false',scout:'true,1,3,true,4,false',curator:'true,1,3,true,4,false'});expect(r.ink).toBe(0);expect(r.end).toBe('4,4,4,4,4,4,4');
 });
 
 test('Lumi joins at the first dusk',async({page})=>{

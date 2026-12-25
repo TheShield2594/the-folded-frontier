@@ -9,8 +9,9 @@ import {
 } from './game.js';
 
 // ================= partner stories =================
-// q: personal quest per partner (1 asked, 2 done); n: quest progress; heard: banter already said ('partner:key').
-export const newPals=()=>({q:{},n:{},heard:{}});
+// q: personal quest per partner (1 asked, 2 done); n: quest progress; heard: banter already said ('partner:key');
+// a, c, d: the character arcs' stages, answers, and days and places (arcs.js).
+export const newPals=()=>({q:{},n:{},heard:{},a:{},c:{},d:{}});
 export let pals=newPals();
 // true once a partner's personal quest is done and their move is upgraded (Flare+, Snip Spin+, Dig+, Rekindle+)
 export const palUp=k=>pals.q[k]===2;

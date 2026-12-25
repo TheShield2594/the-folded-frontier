@@ -6,6 +6,8 @@ import {
   pv,quickHeal,rebinding,renderBinds,renderer,saveSettings,scene,SET,setCamDist,setCursor,setInv,
   setInvDirty,setPadRebinding,setRebinding,SFX,stat,stompNice,toggleMap,upx,cycleMini,mapZoom,mapCenter,
   skipIntro,introNext,dlgNext,packNext,toggleMount,rigSnap,rumble,cancelOK,cancelSwing,CANCEL_BUF,
+  foldStep,
+  dlgPick,dlgMove,dlgTap,
 } from './game.js';
 
 // ================= input =================
@@ -18,7 +20,7 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if([' ','tab','arrowup','arrowdown'].includes(k)||(mapOpen&&state==='play'&&['arrowleft','arrowright','=','+','-','enter'].includes(k)))e.preventDefault();if(e.repeat)return;keys[k]=true;initAudio();
   if(state==='intro'){if(k==='escape'||((k===' '||k==='enter')&&document.activeElement===$('introSkip'))){e.preventDefault();skipIntro();}else if(k===' '||k==='enter'||k==='arrowright'||actKey('jump',k))introNext();return;}
   if(state==='pack'){if(k==='escape')packNext(true);else if(actKey('jump',k)||k==='enter'||actKey('inv',k)){e.preventDefault();packNext();}return;} // no default: Enter on the focused Done button would click it too
-  if(state==='talk'){if(k==='escape')dlgNext(true);else if(actKey('jump',k)||k==='enter'||actKey('inv',k))dlgNext();return;}
+  if(state==='talk'){if(k==='escape')dlgNext(true);else if(k==='1'||k==='2'||k==='3')dlgPick(+k-1);else if(k==='arrowdown'||k==='arrowright'||actKey('down',k)||actKey('right',k))dlgMove(1);else if(k==='arrowup'||k==='arrowleft'||k==='w'||actKey('left',k))dlgMove(-1);else if(actKey('jump',k)||k==='enter'||actKey('inv',k))dlgNext();return;}
   if(k==='escape'&&!$('settings').hidden){closeSettings();return;}
   if(k==='escape'&&!$('ach').hidden){$('ach').hidden=true;return;}
   if(k==='escape'&&!$('howto').hidden){$('howto').hidden=true;return;}
@@ -47,7 +49,8 @@ export const JUMP_CUT=.45,JUMP_MINT=.06,APEX_V=3,APEX_G=.55,FALL_G=1.35,FALL_CAP
 export function dashPress(){const p=player;if(state!=='play'||invOpen||mapOpen||p.dead||p.dashCD>0||p.flat||p.climb||hook.state===2)return;if(!p.onGround&&p.airDashed)return;
   // a swing's active frames hold the dash back for CANCEL_BUF s (gameplay.js); otherwise it cuts the swing or bow draw short
   if(!cancelOK('d')){p.dashBuf=CANCEL_BUF;return;}p.dashBuf=0;cancelSwing('d');
-  const l=held('left'),r=held('right');const dir=r&&!l?1:l&&!r?-1:p.face;p.face=p.dashDir=dir;p.dashT=DASH_T;p.dashI=DASH_I;p.dashCD=DASH_CD;rumble(.15,0,50);p.ghostT=0;p.dodged=false;if(!p.onGround)p.airDashed=true;
+  const l=held('left'),r=held('right');const dir=r&&!l?1:l&&!r?-1:p.face;if(foldStep(dir))return; // the Bone Folder closes a gap instead (field.js)
+  p.face=p.dashDir=dir;p.dashT=DASH_T;p.dashI=DASH_I;p.dashCD=DASH_CD;rumble(.15,0,50);p.ghostT=0;p.dodged=false;if(!p.onGround)p.airDashed=true;
   SFX.dash();stat('dashes');burst(p.x-dir*.3,p.y+.6,['#fbf8f0','#e9dcc0','#dcd3c2'],9,3,{grav:1,life:.45});}
 const ghosts=[];
 function ghostMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{map:{value:null},uFrame:{value:0},uFrames:{value:1},uA:{value:0}},
@@ -70,7 +73,7 @@ addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.l=mouse.r=false;});
 addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;pad.active=false;if(cursor){const c=$('cursorItem');c.style.left=upx(e.clientX);c.style.top=upx(e.clientY);}if(!$('tip').hidden)placeTip(e.clientX+16,e.clientY+14);});
 export function placeTip(x,y){const tp=$('tip'),r=tp.getBoundingClientRect();tp.style.left=upx(Math.max(4,Math.min(x,innerWidth-r.width-8)));tp.style.top=upx(Math.max(4,Math.min(y,innerHeight-r.height-8)));}
-renderer.domElement.addEventListener('mousedown',e=>{initAudio();if(state==='talk'){if(e.button!==1)dlgNext();return;}if(state!=='play')return;if(e.button===0){if(cursor){dropItem(cursor.id,cursor.n,player.x+player.face*.8,player.y+1.2,player.face*6,4,1);setCursor(null);setInvDirty(true);return;}mouse.l=true;mouse.lp=true;}if(e.button===2){mouse.r=true;mouse.rp=true;}});
+renderer.domElement.addEventListener('mousedown',e=>{initAudio();if(state==='talk'){if(e.button!==1)dlgTap();return;}if(state!=='play')return;if(e.button===0){if(cursor){dropItem(cursor.id,cursor.n,player.x+player.face*.8,player.y+1.2,player.face*6,4,1);setCursor(null);setInvDirty(true);return;}mouse.l=true;mouse.lp=true;}if(e.button===2){mouse.r=true;mouse.rp=true;}});
 addEventListener('mouseup',e=>{if(e.button===0)mouse.l=false;if(e.button===2)mouse.r=false;});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(state!=='play'||mapOpen)return;if(invOpen&&e.target.closest&&e.target.closest('#panel'))return;player.sel=(player.sel+(e.deltaY>0?1:-1)+10)%10;setInvDirty(true);},{passive:true});

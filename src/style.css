@@ -401,6 +401,10 @@ body.rm .book,body.rm .cover,body.rm #intro.dive .book{transition:opacity .4s ea
 @keyframes dShiver{0%{transform:translate(0,0);}50%{transform:translate(1px,-1px) rotate(2deg);}100%{transform:translate(-1px,1px);}}
 #dlgNext{position:absolute;right:12px;bottom:4px;font-style:normal;font-size:calc(13px*var(--ts));animation:dBob .8s ease-in-out infinite;}
 #dlg.last #dlgNext{transform:none;}
+#dlgAsk{display:flex;flex-direction:column;gap:6px;margin-top:10px;}#dlgAsk[hidden]{display:none;}
+#dlgAsk button{text-align:left;font:inherit;font-size:calc(14px*var(--ts));font-weight:800;line-height:1.3;color:var(--ink);background:var(--paper2);border:2px solid var(--ink);border-radius:9px;padding:8px 12px 8px 26px;position:relative;cursor:pointer;}
+#dlgAsk button.sel{background:var(--gold);}#dlgAsk button.sel::before{content:'▶';position:absolute;left:9px;font-size:.8em;top:50%;transform:translateY(-50%);}
+body.touch #dlgAsk button{padding-top:12px;padding-bottom:12px;}
 #dlgTail{position:absolute;bottom:-15px;width:22px;height:15px;margin-left:-11px;background:var(--ink);clip-path:polygon(0 0,100% 0,50% 100%);}
 #dlgTail::after{content:"";position:absolute;left:3.5px;top:-1px;width:15px;height:11px;background:var(--paper);clip-path:polygon(0 0,100% 0,50% 100%);}
 #dlg.below #dlgTail{bottom:auto;top:-15px;transform:scaleY(-1);}

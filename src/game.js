@@ -39,6 +39,8 @@ export * from './awaken.js';
 export * from './lore.js';
 export * from './asking.js';
 export * from './keepers.js';
+export * from './field.js';
+export * from './arcs.js';
 export * from './secrets.js';
 export * from './tricks.js';
 export * from './layers.js';

@@ -50,8 +50,9 @@ export const dlgBusy=()=>!!D||queue.length>0;
 function restoreFocus(){const el=prevFocus;prevFocus=null;if(el&&el.isConnected&&typeof el.focus==='function')el.focus();}
 // drop queued and open conversations (starting or loading a world), without running their done() callbacks
 export function clearDlg(){queue.length=0;if(D){D=null;$('dlg').hidden=true;$('ui').classList.remove('talking');restoreFocus();}}
-// say(speaker, line or [lines], {done, wait}) queues a conversation; wait = seconds before it may open
-export function say(sp,lines,o={}){queue.push({sp,lines:[].concat(lines),done:o.done,wait:o.wait||0});}
+// say(speaker, line or [lines], {done, wait, ask}) queues a conversation; wait = seconds before it may open. ask = [{t, run}]
+// offers answers under the last line (instead of done): one must be picked, and run() follows once the box has closed.
+export function say(sp,lines,o={}){queue.push({sp,lines:[].concat(lines),done:o.done,ask:o.ask,wait:o.wait||0});}
 function open(c){prevFocus=document.activeElement;D={c,i:0,sp:c.sp,expr:'neutral'};if(invOpen)setInv(false);setState('talk');$('ui').classList.add('talking');$('dlg').hidden=false;if(c.sp.k==='player')clearPlayerPics();$('dlgName').textContent=c.sp.name;line();$('dlg').focus({preventScroll:true});}
 function line(){const txt=D.c.lines[D.i],el=$('dlgTxt');el.innerHTML='';D.chars=[];D.n=0;D.t=.18;D.done=false;D.blipN=0;D.exprAt={};
   let mode='',word=null,expr=D.expr;
@@ -62,7 +63,7 @@ function line(){const txt=D.c.lines[D.i],el=$('dlgTxt');el.innerHTML='';D.chars=
     // emphasized words keep their letters together (nowrap), since inline-block letters would allow a break between them
     let host=el;if(mode){if(!word){word=document.createElement('span');word.className='w';el.appendChild(word);}host=word;}
     for(const ch of m[4]){const s=document.createElement('span');s.className='c'+(mode==='*'?' em':mode==='~'?' sh':'');s.textContent=ch;s.style.setProperty('--i',D.chars.length);host.appendChild(s);D.chars.push({s,ch,em:!!mode});}}
-  setExpr(expr);$('dlgNext').hidden=true;$('dlg').classList.toggle('last',D.i===D.c.lines.length-1);if(SET.tspd==='instant')finish();}
+  setExpr(expr);$('dlgNext').hidden=true;$('dlgAsk').hidden=true;$('dlg').classList.toggle('last',D.i===D.c.lines.length-1);if(SET.tspd==='instant')finish();}
 function setExpr(e){D.expr=e;const c=$('dlgPic'),p=portrait(D.sp.k,e);const t=c.getContext('2d');t.clearRect(0,0,96,96);t.drawImage(p,0,0);c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');}
 function reveal(){const q=D.chars[D.n];if(D.exprAt[D.n])setExpr(D.exprAt[D.n]);q.s.classList.add('on');D.n++;
   if(/[a-z0-9]/i.test(q.ch)&&(q.em||D.blipN++%2===0))blip(VOICE[D.sp.k]||VOICE.player,q.ch,q.em);
@@ -70,17 +71,27 @@ function reveal(){const q=D.chars[D.n];if(D.exprAt[D.n])setExpr(D.exprAt[D.n]);q
   return /[.!?]/.test(q.ch)&&D.chars[D.n]&&D.chars[D.n].ch===' '?.28:q.ch===','?.14:q.em?.05:.028;}
 // Settings > Dialogue text speed: how fast letters type out ('instant' shows the whole line at once)
 const TSPD={slow:.55,normal:1,fast:2};
-function finish(){while(D.n<D.chars.length){if(D.exprAt[D.n])setExpr(D.exprAt[D.n]);D.chars[D.n++].s.classList.add('on');}D.done=true;$('dlgNext').hidden=false;}
+function finish(){while(D.n<D.chars.length){if(D.exprAt[D.n])setExpr(D.exprAt[D.n]);D.chars[D.n++].s.classList.add('on');}ended();}
+// a line is fully shown: the arrow, or the answers when it is the last one of a question
+const asking=()=>!!D&&D.done&&!!D.c.ask&&D.i===D.c.lines.length-1;
+function ended(){D.done=true;if(!asking()){$('dlgNext').hidden=false;return;}const h=$('dlgAsk');h.innerHTML='';D.sel=0;D.askAt=performance.now();
+  D.c.ask.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.textContent=o.t;b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();dlgPick(i);});b.addEventListener('pointerenter',()=>{if(D){D.sel=i;mark();}});h.appendChild(b);});h.hidden=false;mark();}
+function mark(){[...$('dlgAsk').children].forEach((b,i)=>b.classList.toggle('sel',i===D.sel));}
+export function dlgMove(d){if(!asking())return;const n=D.c.ask.length;D.sel=(D.sel+d+n)%n;mark();tone(520,560,.04,'triangle',.04);}
+// a moment's grace, so a press meant to skip the text can't answer for you
+export function dlgPick(i=D&&D.sel){if(!asking()||performance.now()-D.askAt<350||!D.c.ask[i])return;D.pick=D.c.ask[i];close();}
+// a click or tap that isn't on an answer never picks one
+export function dlgTap(){if(!asking())dlgNext();}
 // dlgNext(all): finish typing, else the next line; all=true closes the conversation
-export function dlgNext(all){if(!D)return;if(all){close();return;}if(!D.done){finish();return;}if(++D.i<D.c.lines.length)line();else close();}
-function close(){const c=D.c;D=null;$('dlg').hidden=true;$('ui').classList.remove('talking');restoreFocus();if(state==='talk')setState('play');tone(420,300,.08,'triangle',.05);if(c.done)c.done();}
+export function dlgNext(all){if(!D)return;if(all){if(D.c.ask){if(asking())return;if(D.i<D.c.lines.length-1){D.i=D.c.lines.length-1;line();}if(!D.done)finish();return;}close();return;}if(!D.done){finish();return;}if(asking()){dlgPick();return;}if(++D.i<D.c.lines.length)line();else close();}
+function close(){const c=D.c,pk=D.pick;D=null;$('dlgAsk').hidden=true;$('dlg').hidden=true;$('ui').classList.remove('talking');restoreFocus();if(state==='talk')setState('play');tone(420,300,.08,'triangle',.05);if(pk)pk.run();else if(c.done)c.done();}
 export function updateDlg(dt){
   if(!D){if(!queue.length||state!=='play'||invOpen||mapOpen||player.dead)return;if((queue[0].wait-=dt)>0)return;open(queue.shift());}
-  if(!D.done){D.t-=dt*(TSPD[SET.tspd]||1);while(D.t<=0&&D.n<D.chars.length)D.t+=reveal();if(D.n>=D.chars.length){D.done=true;$('dlgNext').hidden=false;}}
+  if(!D.done){D.t-=dt*(TSPD[SET.tspd]||1);while(D.t<=0&&D.n<D.chars.length)D.t+=reveal();if(D.n>=D.chars.length)ended();}
   // keep the bubble over the speaker: above their head, clamped to the screen, the tail pointing at them
   const el=$('dlg'),at=D.sp.at&&D.sp.at(),W=el.offsetWidth,Hh=el.offsetHeight,vw=parseFloat(upx(innerWidth)),vh=parseFloat(upx(innerHeight));
   let sx=vw/2,sy=vh*.62;if(at){pv.set(at.x,at.y,.5).project(camera);sx=(pv.x+1)/2*vw;sy=(1-pv.y)/2*vh;}
   let top=sy-Hh-18,below=false;if(top<10){top=Math.min(vh-Hh-10,sy+70);below=true;}
   const left=Math.max(10,Math.min(vw-W-10,sx-W*.35));el.style.left=left+'px';el.style.top=top+'px';el.classList.toggle('below',below);
   const tail=$('dlgTail');tail.hidden=!at;tail.style.left=Math.max(22,Math.min(W-22,sx-left))+'px';}
-$('dlg').addEventListener('pointerdown',e=>{e.stopPropagation();dlgNext();});
+$('dlg').addEventListener('pointerdown',e=>{e.stopPropagation();dlgTap();});

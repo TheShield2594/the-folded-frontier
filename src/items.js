@@ -362,9 +362,9 @@ item('crowbar',{name:'Crowbar',cell:C.crowbar,max:1,value:180,desc:'From the Pul
 item('wellnib',{name:'Well Nib',cell:C.wellnib,max:1,value:700,desc:'The Grand Nib\'s own point, from the Sunken Inkwell Temple. While it is in your backpack, right-click a sealed Ink Well in the Pressed Deep to write it open.'});
 item('starlens',{name:'Star Lens',cell:C.starlens,max:1,value:520,desc:'The great telescope\'s lens, from the Origami Observatory. While it is in your backpack, right-click a star-sealed door high in the sky to open the Star Vault behind it.'});
 item('archkey',{name:'Archive Key',cell:C.archkey,max:1,value:420,desc:'From the heart of the Hollow Archive. While it is in your backpack, right-click an ink-sealed shelf deep underground to open the Lost Stacks behind it.'});
-item('ripper',{name:'Seam Ripper',cell:C.ripper,max:1,value:90,desc:'A paper trick: while it is in your backpack, right-click a stitched seam in the rock to tear it open.'});
-item('needle',{name:'Golden Needle',cell:C.needle,max:1,value:150,desc:'A paper trick: while it is in your backpack, right-click a torn hole in the page to sew it shut.'});
-item('folder',{name:'Bone Folder',cell:C.folder,max:1,value:240,desc:'A paper trick: while it is in your backpack, right-click a crease mark to fold the page along it and step out at the other end.'});
+item('ripper',{name:'Seam Ripper',cell:C.ripper,max:1,value:90,desc:'A paper trick: while it is in your backpack, right-click a stitched seam to tear it open. Bosses and armored foes come loose at the seams too.'});
+item('needle',{name:'Golden Needle',cell:C.needle,max:1,value:150,desc:'A paper trick: while it is in your backpack, right-click a torn hole in the page to sew it shut. A parry also stitches the attacker to the page for a moment.'});
+item('folder',{name:'Bone Folder',cell:C.folder,max:1,value:240,desc:'A paper trick: while it is in your backpack, right-click a crease mark to fold the page along it and step out at the other end. Dash at the edge of a gap to fold the gap shut (hold down to dash as usual).'});
 item('skyhook',{name:'Skyglass Hook',cell:C.skyhook,hook:1,max:1,value:180,desc:'A grappling hook with a skyglass tip: reaches almost twice as far and pulls faster. Press F (or LT) to fire.'});
 item('skyblade',{name:'Skyglass Saber',cell:C.swSky,dmg:36,kb:6,dur:.25,max:1,value:140,desc:'Light as air. Quick cuts.'});
 item('gear',{name:'Spinning Gear',cell:C.cog});
@@ -421,7 +421,7 @@ export const RECIPES=[
  ['helm_sky',1,[['emberbar',8],['plume',4],['batwing',4]],'anvil'],['mail_sky',1,[['emberbar',12],['plume',6],['batwing',6]],'anvil'],['legs_sky',1,[['emberbar',10],['plume',5],['batwing',4]],'anvil'],
  ['helm_weave',1,[['emberbar',8],['inkheart',2],['fstar',8]],'anvil'],['mail_weave',1,[['emberbar',12],['inkheart',3],['fstar',12]],'anvil'],['legs_weave',1,[['emberbar',10],['inkheart',2],['fstar',10]],'anvil'],['shfo',1,[['foilbar',14]],'anvil'],
  ['skybar',1,[['skyore',4]],'furnace'],['skyhook',1,[['skybar',10],['cog',4],['hook',1]],'anvil'],['skyblade',1,[['skybar',14],['cog',2]],'anvil'],['clock',1,[['wood',8],['cog',2]],'bench'],
- ['ripper',1,[['ironbar',4],['plume',2]],'anvil'],['needle',1,[['goldbar',4],['inkheart',1],['rope',5]],'anvil'],['folder',1,[['fos_amm',1],['fos_tri',1],['cinder',1]],'anvil'],
+ ['ripper',1,[['ironbar',4],['rope',4]],'anvil'],['needle',1,[['goldbar',4],['inkheart',1],['rope',5]],'anvil'],['folder',1,[['fos_amm',1],['fos_tri',1],['cinder',1]],'anvil'],
  ['inktome',1,[['fstar',5],['gel',8],['mushroom',3]],'bench'],['cranetome',1,[['fstar',10],['goldbar',8],['batwing',4]],'anvil'],['starstaff',1,[['fstar',20],['goldbar',12]],'anvil'],
 ];
 export const SHOP=[['cardpack',120],['rodwood',40],['fly',3],['tmap',150],['seed_sun',5],['seed_wheat',5],['bucket',60],['b_stomp',60],['b_dip',150],['b_heartf',120],['torch',5],['rope',1],['hook',200],['potion',25],['arrow',1],['paper',1],['manapotion',20],['woodbow',30],['shuriken',3],['glass',4],['bed',60],['crown',180],['lantern',300],['glider',450]];

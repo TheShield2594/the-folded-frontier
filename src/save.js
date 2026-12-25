@@ -22,6 +22,8 @@ import {
   cards,newCards,setCards,CARDS,CARDPAGES,
   closePack,sizeLight,dropChunks,
   keeperWorld,
+  clearField,
+  clearArcs,
 } from './game.js';
 
 // ================= save/load =================
@@ -183,7 +185,7 @@ function allocWorld(w,h){setW(w);setH(h);setN(W*H);setSPAWNX(Math.floor(W/2));si
   dropChunks();setChunks([]);setLiqChunks([]);setCW(Math.ceil(W/CS));setCHH(Math.ceil(H/CS));dirty.clear();
   resetMap();hook.state=0;}
 function seedFrom(txt){txt=(txt||'').trim();if(/^\d{1,9}$/.test(txt))return +txt;let h=2166136261;for(const c of txt){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
-function clearEntities(){enemies.forEach(removeEnemy);setEnemies([]);pickups.forEach(k=>scene.remove(k.mesh));setPickups([]);projs.forEach(q=>scene.remove(q.m));setProjs([]);npcs.forEach(n=>{scene.remove(n.mesh);if(n.bub)n.bub.remove();});setNpcs([]);setBoss(null);$('boss').hidden=true;resetBossFx();parts.length=0;player.st={};player.draw=null;player.blocking=false;bob.state=0;}
+function clearEntities(){clearField();clearArcs();enemies.forEach(removeEnemy);setEnemies([]);pickups.forEach(k=>scene.remove(k.mesh));setPickups([]);projs.forEach(q=>scene.remove(q.m));setProjs([]);npcs.forEach(n=>{scene.remove(n.mesh);if(n.bub)n.bub.remove();});setNpcs([]);setBoss(null);$('boss').hidden=true;resetBossFx();parts.length=0;player.st={};player.draw=null;player.blocking=false;bob.state=0;}
 // World generation in a worker (src/genworker.js, its own module hub in tools/vite-genhub.mjs), so a big world can be made
 // without freezing the page. warmGen() starts the worker when the new world dialog opens, so its modules load while the
 // player picks; genInWorker() resolves to the generated world for newWorld(), or to null if the worker can't start or
