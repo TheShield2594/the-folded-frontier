@@ -19,6 +19,7 @@ import {
   calmMeadow,inGlue,keeperCalm,
   stitchFoe,ripMul,seamNow,bossSeam,
   arcNow,arcPerk,emberCatch,
+  dif,
 } from './game.js';
 
 // ================= gameplay =================
@@ -120,12 +121,12 @@ function parry(src){const p=player;p.inv_t=.35;p.parryT=.3;p.counterT=COUNTER_W;
   if(src.k){const sp=Math.hypot(src.vx,src.vy)*1.2;src.hostile=false;src.src='parry';src.hit=new Set();src.dmg*=1.5;src.t=0;src.vx=p.face*Math.max(Math.abs(src.vx),sp*.8);src.vy=-src.vy*.5;return;}
   const e=src.parent||src;if(e.dying)return;e.stun=e.d.boss?.5:1.4;e.vx=(e.x>p.x?1:-1)*(e.d.boss?2:9);if(!e.d.fly)e.vy=Math.max(e.vy,5);e.flash=.2;burst(e.x,e.y+e.h+.2,['#fff3c0','#ffe58a'],8,2,{grav:0,life:.6,bright:1});stitchFoe(e);}
 export function hurtPlayer(dmg,from,src,elem){if(player.dead)return;if(player.dashI>0){if(!player.dodged){player.dodged=true;floatText(player.x,player.y+2.1,'DODGE!','nice');stat('dodges');}return;}if(player.inv_t>0)return;
-  let blk=0;if(player.blocking&&src&&(from-player.x)*player.face>-.25){if(player.parryOK&&player.blockT<PARRY_W*niceW()){parry(src);return 'parry';}blk=(shieldItem()||{block:0}).block;}
-  if(hasBadge('close')&&player.hp<player.max*.25&&Math.random()<.25){player.inv_t=.5;floatText(player.x,player.y+2,'MISS!','nice');return;}let real=Math.max(1,Math.round(dmg*(1-blk)-defense()/2));if(hasBadge('last')&&player.hp<player.max*.2)real=Math.max(1,Math.round(real/2));player.hp-=real;player.inv_t=.7;player.regenT=0;const kb=blk?.35:1;player.vx=(player.x<from?-1:1)*7*kb;player.vy=7*kb;
+  let blk=0;if(player.blocking&&src&&(from-player.x)*player.face>-.25){if(player.parryOK&&player.blockT<PARRY_W*niceW()*dif().parry){parry(src);return 'parry';}blk=(shieldItem()||{block:0}).block;}
+  if(hasBadge('close')&&player.hp<player.max*.25&&Math.random()<.25){player.inv_t=.5;floatText(player.x,player.y+2,'MISS!','nice');return;}let real=Math.max(1,Math.round((dmg*(1-blk)-defense()/2)*dif().in));if(hasBadge('last')&&player.hp<player.max*.2)real=Math.max(1,Math.round(real/2));player.hp-=real;player.inv_t=.7;player.regenT=0;const kb=blk?.35:1;player.vx=(player.x<from?-1:1)*7*kb;player.vy=7*kb;
   floatText(player.x,player.y+2,real,'p');if(blk){SFX.block();rumble(.2,.3,60);shake(.1);hitPause(.04);burst(player.x+player.face*.6,player.y+1.1,['#fbf8f0','#dcd3c2','#ffe58a'],8,4,{grav:0,life:.3});stat('blocks');}
   else{player.hurtT=.3;player.hurtBack=from!=null&&(from-player.x)*player.face<0;SFX.hurt();{const f=.5+Math.min(.5,real/player.max*2);rumble(.4*f,.6*f,140);}shake(.2+Math.min(.35,real/player.max*1.5)+(src&&src.d&&src.d.boss?.3:0));if(from!=null)kick(player.x-from||player.face,.25,.3);hitPause(.06);$('vig').classList.add('hurt');setTimeout(()=>$('vig').classList.remove('hurt'),180);burst(player.x,player.y+1,['#d4483b','#fbf8f0'],6,4);if(elem)playerStatus(elem);}
   if(player.hp<=0){player.hp=0;die();}}
-function die(){if(emberCatch())return;rumble(.8,1,500);dismount(true);player.dead=true;player.deadT=4;player.dieT=0;player.swing=null;player.draw=null;const lost=Math.floor(player.coins*.25);player.coins-=lost;updateCoins();SFX.die();stat('deaths');$('dead').hidden=false;if(lost)toast(`Dropped ${lost} coins in the tumble.`,'bad');}
+function die(){if(emberCatch())return;rumble(.8,1,500);dismount(true);player.dead=true;player.deadT=4;player.dieT=0;player.swing=null;player.draw=null;const lost=Math.floor(player.coins*dif().lose);player.coins-=lost;updateCoins();SFX.die();stat('deaths');$('dead').hidden=false;if(lost)toast(`Dropped ${lost} coins in the tumble.`,'bad');}
 function respawn(){endDie();player.dead=false;player.dashT=player.dashCD=player.dashI=0;player.st={};player.draw=null;player.blocking=player.blockOn=false;player.hp=player.max;player.x=player.spawn.x;player.y=player.spawn.y;player.vx=player.vy=0;player.mesh.visible=true;$('dead').hidden=true;player.inv_t=2;}
 // the death pose: the player buckles (the 'ko' face), tips over backward for DIE_T seconds, then bursts into scraps and the sheet hides until respawn
 const DIE_T=.7;
@@ -400,8 +401,15 @@ export function updateDynLights(el=1/60){const L=[];for(const q of projs)if(q.k.
   for(const[x,y,d,ph]of lTiles)L.push([x,y,[d[0],d[1],d[2],d[3]],d[4]*(1+fl*d[5]*(.13*Math.sin(tm*9.3+ph)+.07*Math.sin(tm*23.7+ph*1.7)))]);
   const cx=camera.position.x,cy=camera.position.y-3;L.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy));
   for(let i=0;i<NDL;i++){const l=L[i];if(l){U.uDL.value[i].set(l[0],l[1],l[2][3],l[3]??1);U.uDLC.value[i].set(l[2][0],l[2][1],l[2][2]);}else U.uDL.value[i].w=0;}}
-export function checkRitual(){const sh=BIO&&BIO.shrine;if(!sh||boss||!inkMoon||!isNight()||quests.unfolded)return;const[sx,sy]=sh;if(Math.abs(player.x-sx)>24||Math.abs(player.y-sy)>14)return;
-  let lit=0;for(let x=sx-9;x<=sx+9;x++)if(tileAt(x,sy)===T.PEDESTAL&&tileAt(x,sy+1)===T.CANDLE)lit++;if(lit>=5){toast('The pages tremble… something unfolds!','bad');SFX.boom();shake(.6);spawnEnemy('unfolded',sx+(player.x<sx?6:-6),sy+1);stat('ritual');}}
+// The ink shrine. Five lit candles under an Ink Moon wake The Unfolded. Once the four keepers have fallen the candles also call that moon:
+// at night it turns to ink at once, by day it rises at the next dusk (BIO.call, cleared each dawn), so the last fight never waits on luck.
+export function candlesLit(){const sh=BIO&&BIO.shrine;if(!sh)return 0;const[sx,sy]=sh;let n=0;for(let x=sx-9;x<=sx+9;x++)if(tileAt(x,sy)===T.PEDESTAL&&tileAt(x,sy+1)===T.CANDLE)n++;return n;}
+export const keepersDown=()=>['king','crane','lev','folio'].filter(k=>quests[k]).length;
+export function riseInk(called){inkMoon=true;toast(called?'The candles gutter, and the moon turns to ink…':'The Ink Moon is rising… stay close to home.','bad');SFX.boom();shake(.3);}
+export function checkRitual(){const sh=BIO&&BIO.shrine;if(!sh||boss)return;const[sx,sy]=sh;if(Math.abs(player.x-sx)>24||Math.abs(player.y-sy)>14)return;
+  if(candlesLit()<5){if(BIO.call&&!inkMoon){BIO.call=0;toast('A candle is out. The sky looks away again.');}return;}
+  if(!inkMoon||!isNight()){if(BIO.call||keepersDown()<4)return;BIO.call=1;if(isNight())riseInk(true);else toast('The five flames lean toward the sky. Tonight the moon will rise in ink.','gold');return;}
+  if(quests.unfolded)return;toast('The pages tremble… something unfolds!','bad');SFX.boom();shake(.6);spawnEnemy('unfolded',sx+(player.x<sx?6:-6),sy+1);stat('ritual');}
 function flood(x,y,match,limit=80,diag=false){const out=[],seen=new Set([idx(x,y)]),st=[[x,y]];while(st.length&&out.length<limit){const[cx,cy]=st.pop();out.push([cx,cy]);const nb=[[1,0],[-1,0],[0,1],[0,-1]];if(diag)nb.push([1,1],[-1,-1],[1,-1],[-1,1]);for(const[dx,dy]of nb){const nx=cx+dx,ny=cy+dy,k=idx(nx,ny);if(!seen.has(k)&&match(tileAt(nx,ny),k)){seen.add(k);st.push([nx,ny]);}}}return out;}
 function peelAt(x,y){const cells=flood(x,y,t=>t===T.PEEL,60);cells.sort((a,b)=>(a[1]-b[1])||(a[0]-b[0]));cells.forEach(([cx,cy],n)=>setTimeout(()=>{if(tileAt(cx,cy)!==T.PEEL)return;setTile(cx,cy,T.AIR);if(n%3===1)SFX.rustle(.15,.5);burst(cx+.5,cy+.5,['#e6e1d6','#fbf8f0','#8d8f9a'],7,4,{grav:3,life:1.2,s:1.4});},n*45));
   SFX.peel();toast('The wall peels away like old wallpaper!','gold');stat('peels');guideEv('peel');}
@@ -431,7 +439,7 @@ function interact(){if(askNow()||seamNow()||arcNow())return;const tx=Math.floor(
   if(t===T.SEAM||t===T.RIP||t===T.CREASE){trickAt(t,tx,ty);return;}
   if(t===T.SIGN){signAt(tx,ty);return;}
   if(t===T.MURAL){readMural(tx,ty);SFX.rustle(.2,.5);return;}
-  if(t===T.ALTAR){toast('"Five small flames upon the stones, beneath a moon of ink, will wake the one who was unfolded."');altarHint();SFX.pick();return;}
+  if(t===T.ALTAR){toast('"Five small flames upon the stones, beneath a moon of ink, will wake the one who was unfolded."');if(!quests.unfolded){const n=keepersDown();if(n<4)toast(`Four small marks are cut below it: a crown, a feather, a fin and a flame. ${n?n+' of them '+(n>1?'have':'has')+' gone dark':'All four still glow'}.`);else if(!inkMoon)toast('Below it, a newer line: "When no keeper holds the seams, the flames themselves will call the moon."','gold');}altarHint();SFX.pick();return;}
   if(t===T.DOOR){const top=meta[i]&2;const oy=top?ty-1:ty+1;const open=!(meta[i]&1);if(!open&&(entityIn(tx,ty)||entityIn(tx,oy))){return;}const nm=open?1:0;setTile(tx,ty,T.DOOR,(meta[i]&2)|nm);if(tileAt(tx,oy)===T.DOOR)setTile(tx,oy,T.DOOR,(meta[idx(tx,oy)]&2)|nm);SFX.door();return;}
   if(t===T.CHEST){if(!chests.has(i))chests.set(i,new Array(20).fill(null));if(!(meta[i]&4)){meta[i]|=4;if(chests.get(i).some(Boolean))stat('chests');}loreChest(i);openSide('chest',i);SFX.door();return;}
   if(t===T.CROP){const m=meta[i],ct=Math.min(4,m>>2);if((m&3)>=2){dropItem(HERBS[ct][0],randi(1,2)*(isFest('fall')?2:1),tx+.5,ty+.5);if(Math.random()<.6)dropItem(SEEDIDS[ct],randi(1,2),tx+.5,ty+.5);setTile(tx,ty,T.CROP,ct*4);stat('harvests');SFX.pick();burst(tx+.5,ty+.5,[HERBCOL[ct],'#86d15f'],8,3);}else toast(dormant(i,ct)?`${HERBS[ct][1]} rests outdoors in winter. Grow it under placed background walls.`:`${HERBS[ct][1]} is still growing.`);return;}
@@ -685,7 +693,7 @@ function updateShield(dt){const p=player,R=p.rig,u=R.mat.uniforms.uPF.value;p.sh
 export function spawnLogic(dt){spawnT-=dt;if(spawnT>0)return;spawnT=.9;const p=player;if(p.dead)return;const surfY=surf[clamp(Math.floor(p.x),0,W-1)];const under=p.y<surfY-12;const ecl=eclipseOn()&&!under,night=isNight()||ecl;
   const cap=(under||biomeAt(p.x,p.y)==='under'?6:(night?7:4+(weather==='rain'?2:0)))*(inkMoon&&night&&!under?2:1);if(enemies.filter(e=>!e.d.boss&&!e.parent).length>=cap+(BIO.awake?2:0)+(ecl?2:0))return;if(Math.random()<(inkMoon&&night?.1:.45))return;
   const bio=biomeAt(p.x,p.y),lay=layerAt(p.x,p.y);let type;if(lay==='tower'||lay==='archive'||lay==='observatory'||lay==='scrapworks'||lay==='inkwell')return;
-  let mig=null;const sp=(t,x,y)=>{const e=spawnEnemy(t,x,y);if(Math.random()<(night?.1:.06)*(BIO.awake?1.6:1)*(ecl?1.8:1))makeElite(e);if(ecl)e.ecl=true;if(mig&&t===mig)e.mig=true;return e;};
+  let mig=null;const sp=(t,x,y)=>{const e=spawnEnemy(t,x,y);if(Math.random()<(night?.1:.06)*(BIO.awake?1.6:1)*(ecl?1.8:1)*dif().elite)makeElite(e);if(ecl)e.ecl=true;if(mig&&t===mig)e.mig=true;return e;};
   // the vertical layers (layers.js) have their own foes
   if(lay==='sky')type=pick(night?['skyray','skyray','eye','sunkite']:['skyray','skyray','sunkite']);
   else if(lay==='deep')type=pick(['clockbug','clockbug','clockbug','bat','knight']);

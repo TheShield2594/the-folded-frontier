@@ -20,6 +20,9 @@ import {
   keeperDawn,updateKeepers,
   updateField,
   arcDawn,updateArcs,arcPerk,
+  riseInk,
+  srvBoot,
+  BIO,
 } from './game.js';
 
 // ================= boot =================
@@ -29,15 +32,15 @@ drawWarnMark();
 eliteMat.map=canvasTex(makeSheet(1,64,64,t=>{const s=[];for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,r=k%2?11:26;s.push(32+Math.cos(a)*r,34+Math.sin(a)*r);}poly(t,s);fi(t,'#f1c04f',3.5);circ(t,27,28,3);t.fillStyle='#fff8e4';t.fill();},3));eliteMat.needsUpdate=true;
 // the player is a paper rig (rig.js); player.mat is its material, so tints and flashes work as on any sprite
 player.rig=makeRig(playerRigKind(),playerLook(),null);player.mat=player.rig.mat;player.mesh=player.rig.mesh;
-{const d=await bootSave();if(d){try{loadWorld(d);}catch(e){toast(loadFailed(e),'bad');newWorld(Math.floor(Math.random()*1e9));}$('contBtn').hidden=false;}else newWorld(Math.floor(Math.random()*1e9));setBooted(true);}
+{const d=await bootSave();if(d){try{loadWorld(d);}catch(e){toast(loadFailed(e),'bad');newWorld(Math.floor(Math.random()*1e9));}$('contBtn').hidden=false;}else newWorld(Math.floor(Math.random()*1e9));setBooted(true);srvBoot();}
 renderQuests();updateCoins();
 let ritualT=2,townT=3,cropT=1,liqT=0,bioT=0,starT=8,lastT=performance.now(),autosave=0,housingT=0,achT=2,mapRedraw=0;
 function frame(now){requestAnimationFrame(frame);perfStart();const pf0=performance.now();const el=Math.max(0,(now-lastT)/1000);lastT=now;let dt=Math.min(el,1/30);setWorldClock(worldClock+(dt));
   if(player.sheetDirty){rigReskin(player.rig,playerLook(),null);player.sheetDirty=false;}
   handlePad();updateTouch(dt);
-  if(state==='play'&&!mapOpen){let gdt=dt;if(hitStop>0){setHitStop(hitStop-(dt));gdt=dt*.07;}else gdt=dt*slowScale(dt);const pt=worldTime;setWorldTime((worldTime+gdt*24/600)%24);if(pt<4.5&&worldTime>=4.5){angler.day++;newDay();keeperDawn();arcDawn();evDawn();palEv('dawn');if(!player.dead)stat('nights');guideEv('dawn');}
+  if(state==='play'&&!mapOpen){let gdt=dt;if(hitStop>0){setHitStop(hitStop-(dt));gdt=dt*.07;}else gdt=dt*slowScale(dt);const pt=worldTime;setWorldTime((worldTime+gdt*24/600)%24);if(pt<4.5&&worldTime>=4.5){BIO.call=0;angler.day++;newDay();keeperDawn();arcDawn();evDawn();palEv('dawn');if(!player.dead)stat('nights');guideEv('dawn');}
     if(pt<4.5&&worldTime>=4.5&&inkMoon){setInkMoon(false);toast('The Ink Moon sets. You made it through!','gold');stat('inkmoons');fcount('moon');}
-    if(pt<19.5&&worldTime>=19.5){setNightsSeen(nightsSeen+1);if(nightsSeen>=2&&Math.random()<.2){setInkMoon(true);toast('The Ink Moon is rising… stay close to home.','bad');SFX.boom();shake(.3);}else if(fullMoon())toast('A full moon rises. Moon Lilies bloom tonight.');evDusk();syncPartners();}
+    if(pt<19.5&&worldTime>=19.5){setNightsSeen(nightsSeen+1);if(BIO.call||nightsSeen>=2&&Math.random()<.2)riseInk(BIO.call);else if(fullMoon())toast('A full moon rises. Moon Lilies bloom tonight.');evDusk();syncPartners();}
     updateEvents(dt,worldTime);updateWeather(dt);updateBossFx(dt);
     updatePlayer(gdt);updateGuide(dt);updateFishing(gdt);updateEnemies(gdt);updateNPC(gdt);updatePartner(gdt);updatePals(dt);updatePets(gdt);updatePickups(gdt);updateProjs(gdt);spawnLogic(gdt);updateTrail(gdt);
     liqT-=gdt;if(liqT<=0){liqT=.09;simLiquids();}ambient(gdt);seasonAmbient(gdt);bioT-=dt;if(bioT<=0){bioT=.6;const b=biomeAt(player.x,player.y);if(b!==curBio){if(!visited.has(b)){visited.add(b);chapterCard(b);if(!reduceMotion())popUp();}else if(curBio)toast(`Entered the ${BIONAME[b]}`);setCurBio(b);stat('v_'+b);}}

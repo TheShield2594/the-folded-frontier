@@ -114,6 +114,7 @@ leaves a different lasting effect, and a day later they say what came of it.
 | 5 letters (Wren) | Opening a chest in a ruin (brick back wall) or a buried treasure chest, in order, one per chest (`lore.ch`). Chests opened before the story existed still give one. | `loreChest(i)` from the chest code in `gameplay.js` |
 | 4 murals | Painted on the back walls of ruins and the ink shrine (`T.MURAL`); worlds with too few rooms get the rest on deep cave walls. Right-click (or tap) one to read it. | `placeMurals()`, `readMural()` |
 | 5 keepers | Defeating each boss, including The Unfolded. | `updateLore()` reads `quests` |
+| 5 dungeon pages | Beating a dungeon's boss: what the Folders used the place for, and what became of whoever was left in it. | `d_<quest>` in `LORE`, `updateLore()` |
 | 4 partners | Each partner remembers something about the Folders a little after joining you, and says it. | `updateLore()` reads `player.partners` |
 | 1 epilogue | After the World Awakening. | `isAwake()` |
 

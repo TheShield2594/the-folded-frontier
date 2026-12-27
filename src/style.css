@@ -20,7 +20,8 @@ body{font-family:'Grandstander','Trebuchet MS',system-ui,sans-serif;color:var(--
 .sheet::before{content:"";position:absolute;inset:3px;border:1.5px dashed rgba(42,33,48,.18);border-radius:7px;pointer-events:none;}
 .sheet h3{font-family:'Bagel Fat One','Arial Black',sans-serif;font-weight:400;font-size:calc(17px*var(--ts));margin:0 0 8px;letter-spacing:.02em;color:var(--ink);}
 button{font:inherit;font-weight:800;font-size:calc(13px*var(--ts));color:var(--ink);background:var(--gold);border:2px solid var(--ink);border-radius:8px;padding:6px 12px;box-shadow:2px 3px 0 var(--ink);cursor:pointer;}
-button:hover{transform:translateY(-1px);box-shadow:2px 4px 0 var(--ink);}
+/* hovering must not move a button: lifted off a pointer at its bottom edge, it dropped back and flickered every frame */
+button:hover{filter:brightness(1.05);box-shadow:2px 4px 0 var(--ink);}
 button:active{transform:translateY(2px);box-shadow:1px 1px 0 var(--ink);}
 button:focus-visible{outline:3px solid var(--teal);outline-offset:2px;}
 button.ghost{background:var(--paper2);}
@@ -229,6 +230,8 @@ body.rm #chapter.in .ch-page,body.rm #chapter.out .ch-page{animation:none}
 #title.bg>.card{background:rgba(247,238,220,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:2.5px solid var(--ink);border-radius:14px;box-shadow:4px 5px 0 rgba(20,14,26,.45);padding:16px 16px 14px;box-sizing:border-box;}
 #title.bg .tag{color:var(--ink);text-shadow:none;margin-bottom:16px;}
 #title.bg .menu{margin-bottom:0;}
+/* portrait screens: the painting fills the height, so its own logo sits cropped at the sides; the card brings the drawn one instead */
+@media (max-aspect-ratio:1/1){#title.bg{background-position:center bottom;}#title.bg>.card{margin-top:4vh;padding-top:20px;}#title.bg>.card{background:rgba(247,238,220,.95);}#title.bg .logo{font-size:clamp(34px,calc(12vw / var(--ui)),72px);margin-bottom:16px;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink);}#title.bg .logo+.tag{text-wrap:balance;}}
 @media (min-aspect-ratio:1/1){#title.bg .logo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;}#title.bg>.card{margin-top:calc(max(100vh,42.4vw)*.43 / var(--ui) - 16px);}}
 .logo{font-family:'Bagel Fat One','Arial Black',sans-serif;font-size:clamp(44px,calc(9vw / var(--ui)),92px);line-height:.92;color:var(--paper);text-align:center;margin:0 0 6px;text-shadow:0 3px 0 #d8c3a0,0 6px 0 var(--kraft2),5px 11px 0 rgba(20,14,26,.55);letter-spacing:.01em;text-wrap:balance;}
 .logo span{display:inline-block;animation:flipin .7s cubic-bezier(.2,.9,.3,1.3) both;}
@@ -277,6 +280,10 @@ body.rm #chapter.in .ch-page,body.rm #chapter.out .ch-page{animation:none}
 .sws button:hover,.sws button:active{box-shadow:none;}
 .sws button.on{outline:3px solid var(--gold);outline-offset:1px;}
 @media (max-width:420px){.lookBox{flex-direction:column;align-items:center;}.lookBox>div{width:100%;}}
+.pDiff>span{color:var(--paper);text-shadow:1px 2px 0 rgba(20,14,26,.7);} .pDiff{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:0 0 14px;font-weight:700;font-size:calc(13.5px*var(--ts));}
+#srvBox .set input{font:inherit;font-weight:700;color:var(--ink);background:#fffaf0;border:2px solid var(--ink);border-radius:8px;padding:6px 8px;min-width:0;width:100%;box-sizing:border-box;}
+#srvList{max-height:calc(38vh / var(--ui));overflow:auto;font-size:calc(13px*var(--ts));} .srvRow{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1.5px dashed rgba(42,33,48,.25);} .srvRow>div{flex:1;min-width:0;} .srvRow b,.srvRow small{display:block;overflow-wrap:anywhere;} .srvRow small{color:var(--ink2);font-size:calc(12px*var(--ts));}
+#srvConf{border:2px solid var(--bad,#d4483b);border-radius:8px;padding:8px 10px;margin:8px 0;} #srvConf .menu{margin:8px 0 0;} #srvBox [hidden]{display:none;}
 .seg{display:flex;gap:6px;flex-wrap:wrap;} .seg button{background:var(--paper2);} .seg button.on{background:var(--gold);}
 #seedIn{font:inherit;font-weight:700;font-size:calc(14px*var(--ts));padding:6px 10px;border:2px solid var(--ink);border-radius:8px;background:#fffaf0;color:var(--ink);width:100%;box-sizing:border-box;min-width:0;}
 .seedRow{display:flex;gap:8px;align-items:center;min-width:0;}
@@ -482,7 +489,15 @@ body.touch{-webkit-touch-callout:none;touch-action:manipulation;}
 .touch #guide{animation-name:gdInT;}
 @keyframes gdInT{from{transform:translate(-50%,-20px) rotate(-6deg);opacity:0}}
 @media (max-height:420px){#tStick{width:112px;height:112px;}#touch .tBig{width:62px;height:62px;}#touch button{min-width:40px;height:40px;font-size:12px;}#tAct{gap:5px;}}
-@media (orientation:portrait){.touch #hotwrap{bottom:200px;}#tAct .tRow{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 186px);}}
+/* a phone held upright: the menu buttons stand down the right side under the clock, the guide takes the Goals' place while it is up, the
+   boss and event bars go under them, and the hotbar and toasts clear the buttons */
+@media (orientation:portrait){.touch #hotwrap{bottom:calc(258px / var(--ui));}.touch #toasts{bottom:calc(345px / var(--ui));max-width:calc(70vw / var(--ui));}
+  .touch #mini{width:126px;height:72px;}.touch #hearts{max-width:calc(46vw / var(--ui));}.touch #info{flex-wrap:wrap;justify-content:flex-end;max-width:calc(41vw / var(--ui));}
+  #touch:not(.menu) #tMenu{left:auto;right:calc(8px + env(safe-area-inset-right));top:calc(182px + env(safe-area-inset-top));transform:none;flex-direction:column;}
+  .touch #guide{left:12px;top:92px;transform:rotate(-.8deg);max-width:calc(54vw / var(--ui));animation-name:gdIn;}.touch #guide.paper{transform:rotate(.8deg);}
+  .touch #ui:has(#guide:not([hidden])) #quests,.touch#ui:has(#guide:not([hidden])) #quests{visibility:hidden;}
+  .touch #boss,.touch #evbar{left:12px;top:252px;transform:none;width:calc(66vw / var(--ui));box-sizing:border-box;}.touch #boss:not([hidden])~#evbar{top:300px;}}
+@media (orientation:portrait){#tAct .tRow{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 186px);}}
 /* Journal (lore.js): page titles two to a row, locked ones dashed with a hint, unread ones marked New; a page opens in the reader */
 .lgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
 .lore{padding:6px 9px;border:2px solid rgba(42,33,48,.25);border-radius:8px;background:#fbf5e8;cursor:pointer;position:relative;}

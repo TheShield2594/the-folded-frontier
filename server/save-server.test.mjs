@@ -20,7 +20,7 @@ after(async () => { await new Promise(ok => srv.close(ok)); await fs.rm(data, { 
 test('health needs no password', async () => {
   const r = await fetch(base + '/api/health');
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true, auth: true, version: 1 });
+  assert.deepEqual(await r.json(), { ok: true, auth: true, version: 2 });
 });
 
 test('the password is checked', async () => {
@@ -55,6 +55,31 @@ test('save, list, load, conflict and delete', async () => {
   assert.equal((await fs.readdir(path.join(data, 'trash'))).length, 1);
   // no temp files left behind
   assert.deepEqual((await fs.readdir(path.join(data, 'saves', 'ann'))).filter(f => f.endsWith('.tmp')), []);
+});
+
+test('a first write does not land on a world already there', async () => {
+  const H = { 'If-None-Match': '*' };
+  assert.equal((await call('/api/saves/cat/w1', { method: 'PUT', headers: H, body: '{"a":1}' })).status, 201);
+  const r = await call('/api/saves/cat/w1', { method: 'PUT', headers: H, body: '{"a":2}' });
+  assert.equal(r.status, 409); assert.ok((await r.json()).rev);
+  assert.deepEqual(await (await call('/api/saves/cat/w1')).json(), { a: 1 });
+  // a rev for a save that is gone answers rev null, so the client knows to write it anew
+  assert.equal((await (await call('/api/saves/cat/w9', { method: 'PUT', headers: { 'If-Match': '"x-y"' }, body: '{}' })).json()).rev, null);
+});
+
+test('a name with a PIN answers only to it', async () => {
+  await call('/api/saves/dot/w1', { method: 'PUT', body: '{"a":1}' });
+  const pin = p => ({ headers: { 'X-FF-Pin': p } });
+  assert.equal((await fetch(base + '/api/players/dot/pin', { method: 'POST', ...pin('12') })).status, 401);
+  assert.equal((await call('/api/players/dot/pin', { method: 'POST' })).status, 400);
+  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('1234') })).status, 201);
+  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('1234') })).status, 200);
+  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('9999') })).status, 403);
+  for (const p of ['', '9999']) for (const [u, o] of [['', {}], ['/w1', {}], ['/w1', { method: 'PUT', body: '{}' }], ['/w1', { method: 'DELETE' }]])
+    assert.equal((await call('/api/saves/dot' + u, { ...o, ...pin(p) })).status, 403);
+  const l = await (await call('/api/saves/dot', pin('1234'))).json();
+  assert.deepEqual(l.map(w => w.world), ['w1']);
+  assert.ok(!(await fs.readFile(path.join(data, 'saves', 'dot', '.pin'), 'utf8')).includes('1234'));
 });
 
 test('bad input is refused', async () => {

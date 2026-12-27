@@ -57,7 +57,7 @@ function nextEl(list,cur,dir,form){const a=cur.getBoundingClientRect(),ax=a.left
 // title, pause and their dialogs (settings, new world, save code...): the stick or d-pad moves between controls, A presses,
 // left/right change a slider or list, B or Start goes back (Start on the title screen presses like A)
 let ovFocus=null,ovDir='',ovT=0,ovLast=performance.now();
-const OVBACK={howto:'helpClose',newWorld:'nwCancel',settings:'setClose',ach:'achClose',codeBox:'codeClose',pause:'resBtn'},OVFIRST={newWorld:'createBtn',codeBox:'codeMake'};
+const OVBACK={howto:'helpClose',newWorld:'nwCancel',settings:'setClose',ach:'achClose',codeBox:'codeClose',srvBox:'srvClose',pause:'resBtn'},OVFIRST={newWorld:'createBtn',codeBox:'codeMake'};
 function ovSet(el){if(ovFocus)ovFocus.classList.remove('padfocus');ovFocus=el;if(el){el.classList.add('padfocus');el.scrollIntoView({block:'nearest',inline:'nearest'});}}
 function ovAdjust(el,d){if(el.type==='range'){const mn=+el.min||0,mx=+el.max||100,st=Math.max(+el.step||1,(mx-mn)/20);el.value=Math.max(mn,Math.min(mx,+el.value+d*st));el.dispatchEvent(new Event('input',{bubbles:true}));}
   else{const n=el.options.length;el.selectedIndex=(el.selectedIndex+d+n)%n;}el.dispatchEvent(new Event('change',{bubbles:true}));SFX.pick();}
@@ -71,7 +71,7 @@ function overPad(h,e){const now=performance.now(),dt=(now-ovLast)/1000;ovLast=no
     if(go){if(slide&&(dir==='left'||dir==='right'))ovAdjust(el,dir==='left'?-1:1);else{const n=nextEl(list,el,dir,1);if(n){ovSet(n);SFX.pick();}}}}ovDir=dir;
   const back=OVBACK[ov.id];
   if(e('interact')||(e('start')&&back)){if(back)$(back).click();return;}
-  if(el&&(e('jump')||e('start'))){if(el.tagName==='SELECT')ovAdjust(el,1);else if(el.type==='range');else if(el.tagName==='TEXTAREA'||el.type==='text')el.focus();else el.click();}}
+  if(el&&(e('jump')||e('start'))){if(el.tagName==='SELECT')ovAdjust(el,1);else if(el.type==='range');else if(el.tagName==='TEXTAREA'||el.type==='text'||el.type==='password')el.focus();else el.click();}}
 // a page re-rendered by a press (a Bestiary tile, a badge, a Journal page) keeps the pad's focus on the same entry, found again by its data key
 // (the re-render lands in this frame's refreshUI, which drops padFocus, so the next menuPad picks the entry up from padRe)
 let padRe=null;const PADKEYS=['best','lore','bpg','card','p','pet','mount','b','s','m','q','t','w','a'];

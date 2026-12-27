@@ -115,10 +115,17 @@ export function bestKill(e){const b=bestiary[e.type]||(bestiary[e.type]={k:0,d:{
   if(e.trait&&TRAITS[e.trait]){const tr=b.tr||(b.tr={});if(!tr[e.trait]&&!Object.values(bestiary).some(o=>o.tr&&o.tr[e.trait]))toast(`New elite trait in the bestiary: ${TRAITS[e.trait].n}!`,'gold');tr[e.trait]=(tr[e.trait]||0)+1;}
   if(b.k===1){const row=BEST.find(r=>r[0]===e.type);toast(`New bestiary entry: ${row?row[1]:e.type}!`,'gold');stat('bestiary');}}
 export const bestDrop=(e,id,n)=>{const b=bestiary[e.type];if(b)b.d[id]=(b.d[id]||0)+n;};
+// difficulty, chosen per world and changed any time from the pause menu (saved as diff): in = damage taken, hp = foes' life (foes already
+// out keep theirs), elite = odds of an elite, lose = share of coins dropped on death, parry = the parry window
+export const DIFF={easy:{n:'Easy',in:.6,hp:.75,elite:.6,lose:0,parry:1.6,d:'Hits hurt less, foes fall sooner, parries are easier and you keep your coins when you get crumpled.'},
+  normal:{n:'Normal',in:1,hp:1,elite:1,lose:.25,parry:1,d:'The game as it was balanced.'},
+  hard:{n:'Hard',in:1.4,hp:1.3,elite:1.5,lose:.5,parry:1,d:'Foes hit harder and last longer, elites turn up more often, and getting crumpled costs half your coins.'}};
+export let diff='normal';export function setDiff(k){return diff=DIFF[k]?k:'normal';}export const dif=()=>DIFF[diff];
 export function spawnEnemy(type,x,y){const d=EN[type];const e={type,d,x,y,w:d.w,h:d.h,vx:0,vy:0,hp:d.hp,max:d.hp,face:1,rot:0,t:rand(0,2),timer:rand(.5,2),flash:0,dying:0,onGround:false,step:d.step,kb:0,hitCD:0};
   e.sw=d.fw/60;e.sh=d.fh/60;const fr=FOERIG[d.sheet];e.rig=makeRig(fr[0],fr[1],d.sheet);e.mesh=e.rig.mesh;e.mesh.position.z=.1+enemies.length%8*.006;enemies.push(e);if(inkMoon&&isNight()&&!d.boss&&!d.worm){e.inked=true;e.hp=e.max=Math.round(e.hp*1.7);}
   // an awakened world (awaken.js) makes every foe tougher; the Leviathan's segments share its life, so they are skipped
   if(BIO.awake&&(!d.worm||type==='lev')){e.awake=true;e.hp=e.max=Math.round(e.max*(d.boss?1.5:1.8));}
+  if(!d.worm||type==='lev')e.hp=e.max=Math.max(1,Math.round(e.max*dif().hp));
   if(d.boss){boss=e;$('boss').hidden=false;$('boss').classList.remove('p1','p2');$('boss').querySelector('.bn').textContent=d.name;bossIntro(e);}
   if(d.worm&&type==='lev'){e.segs=[];e.ang=0;for(let k=0;k<12;k++){const sg=spawnEnemy(k===11?'levtail':'levseg',x-(k+1)*1.2,y);sg.parent=e;e.segs.push(sg);}}return e;}
 // elites: tougher, bigger, gold-starred, better loot. Only rolled for natural spawns.

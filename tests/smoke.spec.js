@@ -2,6 +2,10 @@
 // They check that the game starts and its saves survive, not how it plays. Game state is read
 // through `import('/src/game.js')`, which on the dev server returns the live modules.
 import {test,expect} from '@playwright/test';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {makeServer} from '../server/save-server.mjs';
 
 const SEED='smoke-test';
 
@@ -23,10 +27,14 @@ test.afterEach(async({page})=>{
   expect(page.errors,'console errors').toEqual([]);
 });
 
+// Waits until an async check in the page comes true. page.waitForFunction doesn't: it takes the promise an async predicate returns
+// as a yes and goes on at once.
+const until=(page,f,arg)=>expect.poll(()=>page.evaluate(f,arg),{timeout:60_000}).toBeTruthy();
+
 async function boot(page){
   await page.goto('/');
   await expect(page.locator('#title')).toBeVisible();
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
+  await until(page,async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
 }
 
 async function newSmallWorld(page){
@@ -40,7 +48,7 @@ async function newSmallWorld(page){
   await expect(page.locator('#lookRows b[data-n="hairS"]')).toHaveText('Long');
   await page.click('#createBtn');
   await expect(page.locator('#title')).toBeHidden();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='play');
+  await until(page,async()=>(await import('/src/game.js')).state==='play');
 }
 
 // A summary of the world and player that should come back unchanged after a save and load. It is
@@ -74,7 +82,7 @@ function markWorld(page){
 async function pauseGame(page){
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause')).toBeVisible();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='paused');
+  await until(page,async()=>(await import('/src/game.js')).state==='paused');
   // pausing saves; wait for the write to finish, so a reload right after finds it
   await page.evaluate(async()=>{await (await import('/src/game.js')).saveIdle();});
 }
@@ -86,7 +94,7 @@ test('boots to the title screen with no console errors',async({page})=>{
   await expect(page.locator('#contBtn')).toBeHidden();
   // the frame loop is running: the title camera pans
   const x0=await page.evaluate(async()=>(await import('/src/game.js')).camT.x);
-  await page.waitForFunction(async x0=>(await import('/src/game.js')).camT.x!==x0,x0);
+  await until(page,async x0=>(await import('/src/game.js')).camT.x!==x0,x0);
 });
 
 test('portraits and the look preview are pictures of the human rig, with its expressions',async({page})=>{
@@ -137,7 +145,7 @@ test('the storybook intro reads its pages, turns them and can be skipped',async(
   await page.fill('#seedIn',SEED);
   await page.click('#sizeSeg button[data-s="s"]');
   await page.click('#createBtn');
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='intro');
+  await until(page,async()=>(await import('/src/game.js')).state==='intro');
   const pages=await page.evaluate(async()=>(await import('/src/game.js')).INTRO.length);
   expect(pages).toBeGreaterThanOrEqual(5);
   await expect(page.locator('#introNo')).toHaveText(`1 / ${pages}`);
@@ -150,7 +158,7 @@ test('the storybook intro reads its pages, turns them and can be skipped',async(
   expect(await page.evaluate(async()=>(await import('/src/game.js')).state)).toBe('intro');
   // Space on the focused Skip button skips (instead of turning the page), as Esc does
   await page.focus('#introSkip');await page.keyboard.press(' ');
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');return g.state==='play'||g.state==='talk';});
+  await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'||g.state==='talk';});
   await expect(page.locator('#intro')).toBeHidden();
 });
 
@@ -268,7 +276,7 @@ test('a region save that can\'t be read is kept as a backup, not overwritten',as
   await boot(page);
   await expect(page.locator('.toast',{hasText:'could not be loaded'})).toBeVisible();
   await page.reload();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).booted);
+  await until(page,async()=>(await import('/src/game.js')).booted);
   const keys=await page.evaluate(()=>new Promise((ok,no)=>{const q=indexedDB.open('folded-frontier');q.onerror=no;q.onsuccess=()=>{const r=q.result.transaction('saves','readonly').objectStore('saves').getAllKeys();
     r.onsuccess=()=>{q.result.close();ok(r.result);};};}));
   const bk=keys.filter(k=>k.startsWith('folded-frontier-save-v1-backup-'));
@@ -301,7 +309,7 @@ test('the minimap modes cycle, and the full map zooms, pans and redraws only wha
   await boot(page);
   await page.click('#newBtn');await page.fill('#seedIn','4242');await page.click('#sizeSeg button[data-s="h"]');await page.click('#createBtn');
   await expect(page.locator('#title')).toBeHidden({timeout:60000});
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='play');
+  await until(page,async()=>(await import('/src/game.js')).state==='play');
   const mode=()=>page.evaluate(async()=>{const g=await import('/src/game.js');return {m:g.SET.mini,saved:JSON.parse(localStorage.getItem('folded-frontier-settings')).mini};});
   await expect(page.locator('#miniWrap')).toBeVisible();await expect(page.locator('#mapOv')).toBeHidden();
   await page.keyboard.press('n');
@@ -884,7 +892,7 @@ test('Lumi joins at the first dusk',async({page})=>{
   await boot(page);
   await newSmallWorld(page);
   expect(await page.evaluate(async()=>{const g=await import('/src/game.js');const n=g.player.partners.length;g.setWorldTime(19.49);return n;})).toBe(0);
-  await page.waitForFunction(async()=>(await import('/src/game.js')).player.partner==='lumi');
+  await until(page,async()=>(await import('/src/game.js')).player.partner==='lumi');
   await expect(page.locator('#dlgName')).toHaveText('Lumi');
 });
 
@@ -930,10 +938,10 @@ test('save code round trip loads the same world',async({page})=>{
   await page.fill('#codeTxt',code);
   await page.click('#codeLoad');
   await expect(page.locator('#codeBox')).toBeHidden();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='play');
+  await until(page,async()=>(await import('/src/game.js')).state==='play');
   // loading a code saves the world to the browser straight away, before a frame runs, so that save
-  // matches the one the code was made from
-  expect(await savedWorld(page)).toEqual(saved);
+  // matches the one the code was made from (under an id of its own, so a server keeps it apart)
+  const again=await savedWorld(page);expect(again.uid).not.toBe(saved.uid);again.uid=saved.uid;expect(again).toEqual(saved);
   const after=await snapshot(page);
   for(const k of['seed','seedText','size','W','H','coins','inv','spawn','npcs'])expect(after[k],k).toEqual(before[k]);
 });
@@ -983,7 +991,7 @@ test('a save that storage refuses is reported instead of "Game saved."',async({p
 
 test('?perf shows the performance overlay with world and save numbers',async({page})=>{
   await page.goto('/?perf');
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
+  await until(page,async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
   await expect(page.locator('#perf')).toBeVisible();
   await newSmallWorld(page);
   await pauseGame(page);
@@ -1155,7 +1163,7 @@ test('the Hero page and the grid and detail views of the tab pages',async({page}
     return out;
   });
   // the hero's picture is drawn once the rig's skin is re-baked with the new helmet
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');if(g.player.sheetDirty)return false;g.setInvDirty(true);g.refreshUI();
+  await until(page,async()=>{const g=await import('/src/game.js');if(g.player.sheetDirty)return false;g.setInvDirty(true);g.refreshUI();
     const c=document.getElementById('heroPic'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;});
   await shot('hero');
   expect(s.hero).toEqual([true,true,true,3,3]);
@@ -1568,7 +1576,7 @@ test('gamepad: menus, interact, quick heal and block',async({page})=>{
     const x=Math.floor(p.x)+2,y=Math.floor(p.y);for(const k of[0,1])g.setTile(x,y+k,g.T.PEEL);return x;});
   r=await pad([{down:[1],hold:1,ev:'import("/src/game.js").then(g=>[g.pad.blk,g.pad.noBlk])'}]);
   expect(r.out[0]).toEqual([false,true]);
-  await page.waitForFunction(async x=>{const g=await import('/src/game.js'),p=g.player;return g.tileAt(x,Math.floor(p.y))!==g.T.PEEL;},px);
+  await until(page,async x=>{const g=await import('/src/game.js'),p=g.player;return g.tileAt(x,Math.floor(p.y))!==g.T.PEEL;},px);
   // B held with nothing in reach blocks: out on open ground away from the cabin (the button is still held from above: release it first)
   await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,x=Math.floor(g.W*.85);let y=g.H-2;while(y>1&&!(g.tileAt(x,y-1)&&!g.tileAt(x,y)&&!g.tileAt(x,y+1)))y--;
     for(let dy=-1;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(g.tileAt(x+dx,y+dy)===g.T.DOOR||g.tileAt(x+dx,y+dy)===g.T.CHEST)g.setTile(x+dx,y+dy,0);p.x=x+.5;p.y=y;p.vx=p.vy=0;g.pad.aimT=0;});
@@ -1689,7 +1697,7 @@ test('gamepad: partners on the d-pad and Mount on L3, and older saved layouts mo
     [{jump:12,interact:1,dash:2,inv:3,pl:4,pr:5,hook:6,use:7,map:8,ability:10,partner:11,mount:-1},[15,14,10],{jump:12,heal:-1,flat:13}]]){
     await page.evaluate(pad=>sessionStorage.setItem('__pad',JSON.stringify(pad)),pad);
     await page.reload();
-    await page.waitForFunction(async()=>(await import('/src/game.js')).state==='title');
+    await until(page,async()=>(await import('/src/game.js')).state==='title');
     r=await page.evaluate(async()=>{const g=await import('/src/game.js');return [g.SET.pad.ability,g.SET.pad.partner,g.SET.pad.mount,g.SET.padV,g.SET.pad];});
     expect(r.slice(0,4)).toEqual([...want,2]);
     if(more)for(const k in more)expect(r[4][k]).toBe(more[k]);
@@ -1722,4 +1730,118 @@ test('animation viewer: loads rigs and clips, edits keys, and reads clip text ba
   expect(r.close).toBe(.5);
   expect(r.applied).toBe(.25);
   expect(r.reverted).toBe(true);
+});
+
+test('difficulty: picked with the world, changed from the pause menu, kept in the save, and felt',async({page})=>{
+  await boot(page);await page.click('#newBtn');await page.fill('#seedIn',SEED);await page.click('#sizeSeg button[data-s="s"]');
+  await page.click('#diffSeg button[data-d="hard"]');await expect(page.locator('#diffNote')).toContainText('harder');
+  await page.click('#createBtn');await until(page,async()=>(await import('/src/game.js')).state==='play');
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,o={start:g.diff};
+    p.armor=[null,null,null];p.acc=[null,null,null];p.badgesOn=[];
+    for(const k of['easy','normal','hard']){g.setDiff(k);p.hp=p.max=1000;p.inv_t=0;p.dashI=0;p.dead=false;g.hurtPlayer(50,p.x+1);const hit=1000-p.hp;const e=g.spawnEnemy('zombie',p.x+30,p.y+5),hp=e.max;g.removeEnemy(e);g.setEnemies(g.enemies.filter(x=>x!==e));
+      p.hp=1;p.coins=100;p.inv_t=0;g.hurtPlayer(500,p.x+1);const coins=p.coins;p.dead=false;p.hp=p.max;o[k]=[hit,hp,coins];}
+    o.base=g.EN.zombie.hp;g.setDiff('hard');document.getElementById('dead').hidden=true;g.setState('play');g.pause(true);return o;});
+  expect(r.start).toBe('hard');expect(r.normal).toEqual([50,r.base,75]);expect(r.easy).toEqual([30,Math.round(r.base*.75),100]);expect(r.hard).toEqual([70,Math.round(r.base*1.3),50]);
+  await expect(page.locator('#diff2Seg button.on')).toHaveText('Hard');
+  await page.click('#diff2Seg button[data-d="easy"]');expect((await savedWorld(page)).diff).toBe('easy');
+  // an older save has none, and loads as normal
+  expect(await page.evaluate(async()=>{const g=await import('/src/game.js'),d=await g.storedSave();g.loadWorld(d);const a=g.diff;delete d.diff;g.loadWorld(await(async()=>{const e=await g.storedSave();delete e.diff;return e;})());return [a,g.diff];})).toEqual(['easy','normal']);
+});
+
+test('the candles call the Ink Moon once the four keepers have fallen',async({page})=>{
+  await boot(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),o={};g.newWorld(5,'s');const[sx,sy]=g.BIO.shrine,p=g.player;p.x=sx;p.y=sy+2;g.setInkMoon(false);g.setWorldTime(12);
+    let n=0;for(let x=sx-9;x<=sx+9;x++)if(g.tileAt(x,sy)===g.T.PEDESTAL){g.setTile(x,sy+1,g.T.CANDLE);n++;}o.lit=[n,g.candlesLit()];
+    g.checkRitual();o.early=!!g.BIO.call;g.setQuests({king:1,crane:1,lev:1,folio:1});
+    g.checkRitual();o.day=[g.BIO.call,g.inkMoon,!!g.boss];
+    let cx=0;for(let x=sx-9;x<=sx+9&&!cx;x++)if(g.tileAt(x,sy+1)===g.T.CANDLE)cx=x;g.setTile(cx,sy+1,g.T.AIR);const five=g.candlesLit();g.checkRitual();o.out=[five<5,g.BIO.call];g.setTile(cx,sy+1,g.T.CANDLE);
+    g.setWorldTime(22);g.checkRitual();o.night=[g.BIO.call,g.inkMoon,!!g.boss];g.checkRitual();o.boss=g.boss&&g.boss.type;return o;});
+  expect(r.lit[1]).toBeGreaterThanOrEqual(5);expect(r.early).toBe(false);expect(r.day).toEqual([1,false,false]);
+  expect(r.night).toEqual([1,true,false]);expect(r.boss).toBe('unfolded');if(r.out[0])expect(r.out[1]).toBe(0);
+});
+
+test('music: a track per boss, dungeon and layer; and each dungeon boss has its Journal page',async({page})=>{
+  await boot(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),o={bad:[]};g.newWorld(5,'l');g.setState('play');
+    for(const k in g.MUS){const M=g.MUS[k];if(M.mel.length!==64||!/^[0-9a-f.-]+$/.test(M.mel)||M.ch.length!==8||M.bp.length!==8||M.dr.length!==8)o.bad.push(k);}
+    o.noBoss=Object.keys(g.EN).filter(k=>g.EN[k].boss&&!g.MUS['b_'+k]);o.noLay=Object.values(g.DUNGEONS).map(d=>d.lay).concat('sky','deep').filter(l=>!g.MUS[l]);
+    o.same=new Set(Object.values(g.MUS).map(M=>M.mel+M.sc)).size===Object.keys(g.MUS).length;
+    // the music follows the layer after a moment, and a boss over everything
+    const p=g.player,at=(x,y,t)=>{p.x=x;p.y=y;g.setWorldClock(g.worldClock+t);return g.pickMusic();};const b=g.BIO.dun.clock;o.seq=[at(p.x,p.y,0),at(p.x,p.y,2)];const hx=p.x,hy=p.y;
+    o.tower=[at(b.x+11,b.y+12,0),at(b.x+11,b.y+12,2)];o.home=[at(hx,hy,0),at(hx,hy,2)];
+    const e=g.spawnEnemy('mainspring',hx,hy+4);o.boss=g.pickMusic();g.removeEnemy(e);g.setEnemies([]);g.setBoss(null);
+    g.setQuests({scrap:1,clock:1,arch:1,obs:1,temple:1});g.syncLore();o.pages=Object.keys(g.lore.f).filter(k=>k.startsWith('d_')).length;o.html=g.loreHTML().includes('The dungeons · 5 / 5');g.setState('title');return o;});
+  expect(r).toMatchObject({bad:[],noBoss:[],noLay:[],same:true,tower:[r.seq[1],'tower'],boss:'b_mainspring',pages:5,html:true});expect(r.home[1]).toBe(r.seq[1]);
+});
+
+test('the gap fold leaves a sketched bridge to be popped',async({page})=>{
+  await boot(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js');g.newWorld(5,'l');const p=g.player,X=60,Y=g.H-20;
+    for(let x=X-4;x<X+16;x++)for(let y=Y-6;y<Y+5;y++){g.setTile(x,y,y<Y&&(x<X||x>X+7)?g.T.STONE:g.T.AIR);}
+    p.x=X-.5;p.y=Y;const open=g.foldSpot(1);for(let x=X;x<=X+7;x++)g.setTile(x,Y-1,g.T.SKETCH);return {open,sketch:g.foldSpot(1)};});
+  expect(r.open).toEqual([68,expect.any(Number)]);expect(r.sketch).toBe(null);
+});
+
+test.describe('server saves',()=>{
+  // two pages drawing at once in software WebGL: keep them small
+  test.use({viewport:{width:640,height:420}});
+  let srv,data,port,down;
+  test.beforeEach(async()=>{down=false;data=await mkdtemp(path.join(os.tmpdir(),'ff-srv-'));srv=makeServer({data,password:'pw'});await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));port=srv.address().port;});
+  test.afterEach(async()=>{await new Promise(ok=>{srv.close(ok);srv.closeAllConnections();});await rm(data,{recursive:true,force:true});});
+  // the page's api/ calls go to the save server, as nginx passes them on; `down` plays a server that is away, `drop` loses one answer
+  let drop=false;
+  const wire=async page=>{await page.route('**/api/**',async route=>{if(down)return route.abort();const q=route.request(),u=new URL(q.url());
+      const r=await fetch(`http://127.0.0.1:${port}${u.pathname}`,{method:q.method(),headers:Object.fromEntries(Object.entries(q.headers()).filter(([k])=>/^(authorization|x-ff-pin|if-|content-type)/.test(k))),body:q.postDataBuffer()||undefined});
+      if(drop&&q.method()==='PUT'){drop=false;return route.abort();}await route.fulfill({status:r.status,headers:{'content-type':'application/json',...(r.headers.get('etag')?{etag:'W/'+r.headers.get('etag')}:{})},body:Buffer.from(await r.arrayBuffer())});});};
+  // refused and lost calls are the browser's own console errors here, not the game's
+  const quiet=page=>{page.errors=page.errors.filter(e=>!/Failed to load resource/.test(e));};
+  const connect=async(page,pin='')=>{await page.fill('#srvName','ann');await page.fill('#srvPass','pw');await page.fill('#srvPin',pin);await page.click('#srvGo');await expect(page.locator('#srvIn')).toBeVisible();await expect(page.locator('#srvMsg')).not.toHaveText('One moment…');};
+  const st=page=>until(page,async()=>{const g=await import('/src/game.js');await g.srvSend();return g.srvS.st==='ok';});
+  const files=async()=>(await (await fetch(`http://127.0.0.1:${port}/api/saves/ann`,{headers:{Authorization:'Bearer pw'}})).json());
+  const setCoins=(page,n)=>page.evaluate(async n=>{const g=await import('/src/game.js');g.player.coins=n;await g.save();await g.srvSend();return g.srvS.st;},n);
+
+  test('without a server nothing shows',async({page})=>{await boot(page);await page.evaluate(async()=>(await import('/src/game.js')).srvBoot());await expect(page.locator('#srvBtn')).toBeHidden();});
+
+  test('a world goes to the server, comes back on another device, and a clash keeps both',async({page,browser})=>{test.setTimeout(240_000);
+    await wire(page);await boot(page);await newSmallWorld(page);await page.evaluate(async()=>(await import('/src/game.js')).pause(true));
+    await page.click('#srv2Btn');await page.fill('#srvName','ann');await page.fill('#srvPass','nope');await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');quiet(page);
+    await connect(page);await st(page);let l=await files();expect(l.length).toBe(1);expect(l[0].world).toMatch(/^smoke-test-s-[a-z0-9]{6}$/);
+    expect(JSON.parse(await readFile(path.join(data,'saves','ann',l[0].world+'.json'),'utf8')).code).toMatch(/^FF1:/);
+    await expect(page.locator('.srvRow')).toContainText('in this browser');await page.click('#srvClose');
+    expect(await setCoins(page,111)).toBe('ok');
+    // an answer lost on the way back is recognised as our own upload, not a clash
+    drop=true;expect(await setCoins(page,112)).toBe('offline');expect(await setCoins(page,113)).toBe('ok');quiet(page);
+    // another device: sign in, load it, play on
+    const ctx=await browser.newContext({viewport:{width:640,height:420}}),b=await ctx.newPage();b.errors=[];await b.addInitScript(()=>localStorage.setItem('folded-frontier-settings',JSON.stringify({snd:false,intro:false,hints:false})));
+    await wire(b);await b.goto(page.url());await expect(b.locator('#srvBtn')).toBeVisible();await until(b,async()=>(await import('/src/game.js')).booted);await b.click('#srvBtn');await connect(b);
+    await b.click('.srvRow button');await until(b,async()=>(await import('/src/game.js')).state==='play');
+    expect(await b.evaluate(async()=>{const g=await import('/src/game.js');return [g.player.coins,g.seedText];})).toEqual([113,SEED]);expect(await setCoins(b,200)).toBe('ok');
+    // the first one, reopened, continues from the newer copy
+    await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
+    await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===200;});await st(page);
+    // both play on: the second write is caught, and nothing is lost
+    expect(await setCoins(b,300)).toBe('clash');await b.evaluate(async()=>(await import('/src/game.js')).pause(true));await expect(b.locator('#srvLine')).toContainText('somewhere else');
+    await b.click('#srv2Btn');await expect(b.locator('#srvConf')).toBeVisible();await b.click('#srvMine');await expect(b.locator('#srvMsg')).toContainText('Kept');await expect(b.locator('#srvConf')).toBeHidden();
+    l=await files();expect(l.length).toBe(2);await expect(b.locator('.srvRow')).toHaveCount(2);
+    // removing takes a second press
+    const rm=b.locator('.srvRow button',{hasText:'Remove'});await rm.click();expect((await files()).length).toBe(2);await b.locator('.srvRow button',{hasText:'Sure?'}).click();await expect(b.locator('.srvRow')).toHaveCount(1);
+    // the first device now takes the server's
+    expect(await setCoins(page,250)).toBe('clash');await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvTheirs');
+    await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===300;});expect((await files()).length).toBe(2);
+    quiet(page);await ctx.close();
+  });
+
+  test('the server away: play goes on, and the next save catches up; an older save and a PIN',async({page})=>{
+    await wire(page);await boot(page);await newSmallWorld(page);
+    // a save from before worlds had ids
+    await page.evaluate(async()=>{const g=await import('/src/game.js');await g.save();const d=await g.storedSave();delete d.uid;await g.storeSave(JSON.stringify(d));});
+    await page.reload();await expect(page.locator('#srvBtn')).toBeVisible();await until(page,async()=>(await import('/src/game.js')).booted);await page.click('#srvBtn');await connect(page,'4321');await st(page);
+    let l=await files();expect(l.error).toBe('wrong PIN');
+    await page.click('#srvClose');await page.click('#contBtn');await until(page,async()=>(await import('/src/game.js')).state==='play');
+    down=true;expect(await setCoins(page,77)).toBe('offline');expect((await savedWorld(page)).p.coins).toBe(77);
+    // a different world can't push this one out of the browser while it isn't on the server
+    await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
+    await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===77;});
+    down=false;expect(await setCoins(page,78)).toBe('ok');quiet(page);
+  });
 });

@@ -104,7 +104,7 @@ function nextTip(){const q=quests,has=id=>countItem(id)>0||player.armor.some(s=>
   if(!q.crane&&!has('moonbow')&&!has('moontome')&&!has('swallowtail'))return 'Between gold and Frostsilver, Moon Ink from Ink Moon nights makes the Moonstring Bow, Moonlit Tome and Swallowtail Launcher. '+(q.crane?'':'Then the Crane Charm, made from Frostsilver bars and paper, summons the Great Crane in the snowfield.');
   if(!q.crane)return 'Craft a Crane Charm from Frostsilver bars and paper, then use it in the snowfield.';
   if(!q.lev)return 'Crane Plumes make a Frostsilver Pickaxe for Inkstone. Then craft a Bottomless Inkwell and use it at the Ink Lake.';
-  if(q.folio&&!q.unfolded)return 'They say an old shrine hums beneath the ground on Ink Moon nights. Five small flames, and a riddle carved in stone.';
+  if(q.folio&&!q.unfolded)return 'They say an old shrine hums beneath the ground on Ink Moon nights. Five small flames, and a riddle carved in stone. With no keeper left to hold the seams, the flames may call that moon themselves.';
   if(!q.folio)return 'Ink Hearts make an Inkstone Pickaxe for Emberite deep down. Brew Fire Resistance Potions from Emberbloom first. A Burnt Bookmark summons the Charred Folio.';
   return 'You have beaten every boss in this world. Maybe try a Large world with a new seed?';}
 function sideHTML(){const k=side.kind;if(k==='folk')return folkHTML(side.key,side.line)+(side.list&&side.list.length?`<h3 style="margin-top:10px">For sale</h3>`+shopHTML(side.list)+sellHTML():'');

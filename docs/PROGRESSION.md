@@ -45,7 +45,9 @@ That puts it close to Frostsilver. Existing saves keep the tiles they were gener
 
 Each summon needs the previous tier's bars, and each tier's pickaxe needs the previous boss's drop, so the order is enforced by crafting. The exception is The Unfolded: `checkRitual()` does not check that the Folio is dead, so a player who finds the shrine and lights the candles on an Ink Moon can fight it early. That is hard to do by accident and nothing breaks, so it is left alone.
 
-The Ink Moon rolls at 20% a night from the second night on, so the wait for the final fight averages about five nights (a day is 10 minutes).
+The Ink Moon rolls at 20% a night from the second night on. Left to that, the wait for the final fight averaged about five nights (a day is 10 minutes), so once the four keepers have fallen the five candles call the moon themselves: at once at night, or at the next dusk. Lighting them early does nothing by itself, so the call can't be used to skip ahead.
+
+The numbers here are for Normal. Easy takes 40% off damage taken and 25% off foes' life, loses no coins on death and has a wider parry window; Hard adds 40% damage taken, 30% life and half again as many elites, and death costs half the coins (`DIFF` in `entities.js`).
 
 ## Difficulty curve
 
