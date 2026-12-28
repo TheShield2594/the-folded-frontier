@@ -1789,7 +1789,7 @@ test('the gap fold leaves a sketched bridge to be popped',async({page})=>{
 });
 
 test.describe('server saves',()=>{
-  // two pages drawing at once in software WebGL: keep them small
+  // pages drawing in software WebGL: keep them small
   test.use({viewport:{width:640,height:420}});
   let srv,data,port,down;
   test.beforeEach(async()=>{down=false;data=await mkdtemp(path.join(os.tmpdir(),'ff-srv-'));srv=makeServer({data,password:'pw'});await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));port=srv.address().port;});
@@ -1804,12 +1804,16 @@ test.describe('server saves',()=>{
   const connect=async(page,pin='')=>{await page.fill('#srvName','ann');await page.fill('#srvPass','pw');await page.fill('#srvPin',pin);await page.click('#srvGo');await expect(page.locator('#srvIn')).toBeVisible();await expect(page.locator('#srvMsg')).not.toHaveText('One moment…');};
   const st=page=>until(page,async()=>{const g=await import('/src/game.js');await g.srvSend();return g.srvS.st==='ok';});
   const files=async()=>(await (await fetch(`http://127.0.0.1:${port}/api/saves/ann`,{headers:{Authorization:'Bearer pw'}})).json());
+  // two games drawing at once starve each other in software WebGL (a page load took over two minutes on CI), so only the one in use draws
+  const holdable=page=>page.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window);window.__hold=false;
+    window.requestAnimationFrame=f=>{const go=()=>window.__hold?setTimeout(go,50):raf(f);return go();};});
+  const only=async(on,off)=>{await off.evaluate(()=>{window.__hold=true;});await on.evaluate(()=>{window.__hold=false;});};
   const setCoins=(page,n)=>page.evaluate(async n=>{const g=await import('/src/game.js');g.player.coins=n;await g.save();await g.srvSend();return g.srvS.st;},n);
 
   test('without a server nothing shows',async({page})=>{await boot(page);await page.evaluate(async()=>(await import('/src/game.js')).srvBoot());await expect(page.locator('#srvBtn')).toBeHidden();});
 
   test('a world goes to the server, comes back on another device, and a clash keeps both',async({page,browser})=>{test.setTimeout(240_000);
-    await wire(page);await boot(page);await newSmallWorld(page);await page.evaluate(async()=>(await import('/src/game.js')).pause(true));
+    await wire(page);await holdable(page);await boot(page);await newSmallWorld(page);await page.evaluate(async()=>(await import('/src/game.js')).pause(true));
     await page.click('#srv2Btn');await page.fill('#srvName','ann');await page.fill('#srvPass','nope');await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');quiet(page);
     await connect(page);await st(page);let l=await files();expect(l.length).toBe(1);expect(l[0].world).toMatch(/^smoke-test-s-[a-z0-9]{6}$/);
     expect(JSON.parse(await readFile(path.join(data,'saves','ann',l[0].world+'.json'),'utf8')).code).toMatch(/^FF1:/);
@@ -1819,20 +1823,20 @@ test.describe('server saves',()=>{
     drop=true;expect(await setCoins(page,112)).toBe('offline');expect(await setCoins(page,113)).toBe('ok');quiet(page);
     // another device: sign in, load it, play on
     const ctx=await browser.newContext({viewport:{width:640,height:420}}),b=await ctx.newPage();b.errors=[];b.on('pageerror',e=>b.errors.push(String(e)));b.on('console',m=>{const u=m.location().url||'';if(m.type()==='error'&&!/^https?:\/\/fonts\./.test(u)&&!/favicon\.ico$/.test(u))b.errors.push(m.text());});await b.addInitScript(()=>localStorage.setItem('folded-frontier-settings',JSON.stringify({snd:false,intro:false,hints:false})));
-    await wire(b);await b.goto(page.url());await expect(b.locator('#srvBtn')).toBeVisible();await until(b,async()=>(await import('/src/game.js')).booted);await b.click('#srvBtn');await connect(b);
+    await wire(b);await holdable(b);await only(b,page);await b.goto(page.url());await expect(b.locator('#srvBtn')).toBeVisible();await until(b,async()=>(await import('/src/game.js')).booted);await b.click('#srvBtn');await connect(b);
     await b.click('.srvRow button');await until(b,async()=>(await import('/src/game.js')).state==='play');
     expect(await b.evaluate(async()=>{const g=await import('/src/game.js');return [g.player.coins,g.seedText];})).toEqual([113,SEED]);expect(await setCoins(b,200)).toBe('ok');
     // the first one, reopened, continues from the newer copy
-    await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
+    await only(page,b);await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
     await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===200;});await st(page);
     // both play on: the second write is caught, and nothing is lost
-    expect(await setCoins(b,300)).toBe('clash');await b.evaluate(async()=>(await import('/src/game.js')).pause(true));await expect(b.locator('#srvLine')).toContainText('somewhere else');
+    await only(b,page);expect(await setCoins(b,300)).toBe('clash');await b.evaluate(async()=>(await import('/src/game.js')).pause(true));await expect(b.locator('#srvLine')).toContainText('somewhere else');
     await b.click('#srv2Btn');await expect(b.locator('#srvConf')).toBeVisible();await b.click('#srvMine');await expect(b.locator('#srvMsg')).toContainText('Kept');await expect(b.locator('#srvConf')).toBeHidden();
     l=await files();expect(l.length).toBe(2);await expect(b.locator('.srvRow')).toHaveCount(2);
     // removing takes a second press
     const rm=b.locator('.srvRow button',{hasText:'Remove'});await rm.click();expect((await files()).length).toBe(2);await b.locator('.srvRow button',{hasText:'Sure?'}).click();await expect(b.locator('.srvRow')).toHaveCount(1);
     // the first device now takes the server's
-    expect(await setCoins(page,250)).toBe('clash');await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvTheirs');
+    await only(page,b);expect(await setCoins(page,250)).toBe('clash');await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvTheirs');
     await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===300;});expect((await files()).length).toBe(2);
     quiet(page);quiet(b);expect(b.errors).toEqual([]);await ctx.close();
   });
