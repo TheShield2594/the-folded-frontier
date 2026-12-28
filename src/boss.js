@@ -35,7 +35,7 @@ const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 export function bossLook(e,m,dt){const b=e.parent||e,L=b.look||(b.look={ph:0,tear:0}),u=m.material.uniforms.uCr;if(!u)return;
   let lines=L.ph,ink=L.ph?.55:0,tear=TEARW[L.ph]||0,sq=1;
   if(b.act==='phase'){const k=1-Math.max(0,b.at)/1.3;ink=Math.min(1,k*2.2);tear=(L.from||0)+((TEARW[L.ph]||0)-(L.from||0))*sm((k-.45)/.4);sq=1-.1*Math.sin(Math.min(1,k/.45)*Math.PI/2)+.14*sm((k-.45)/.3)*(1-sm((k-.8)/.2));}
-  else if(b.act==='defeat'&&b.asked){const k=1-Math.max(0,b.at)/REST_T,f=sm((k-.25)/.6);ink=.55*(1-sm(k/.4));tear=(TEARW[L.ph]||0)*(1-sm(k/.4));
+  else if(b.act==='defeat'&&b.asked){const k=1-Math.max(0,b.at)/REST_T,f=reduceMotion()?1:sm((k-.25)/.6);ink=.55*(1-sm(k/.4));tear=(TEARW[L.ph]||0)*(1-sm(k/.4));
     u.value.set(lines,ink,tear);m.scale.set(m.scale.x*(1+.35*f),m.scale.y*(1-.93*f),1);if(Math.random()<dt*14)burst(e.x+rand(-.5,.5)*e.w,e.y+rand(0,e.h)*(1-f),['#fff3c0','#fbf8f0'],1,.6,{grav:-1.2,life:1.4,bright:1});return;}
   else if(b.act==='defeat'){const k=1-Math.max(0,b.at)/DEFEAT_T;lines=2;ink=1;tear=(TEARW[L.ph]||0)+sm(k/.8)*.9;sq=1-.25*sm((k-.7)/.3);
     if(!e.parent){m.position.x+=Math.sin(b.t*60)*.06*(1-k*.5);if(Math.random()<dt*(10+k*30))burst(e.x+rand(-.5,.5)*e.w,e.y+rand(0,e.h),['#fbf8f0','#e9dcc0',e.d.col[0]],1,rand(3,7),{grav:5,life:1});}}

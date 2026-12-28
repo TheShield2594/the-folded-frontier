@@ -22,15 +22,15 @@ const seamTex=()=>{const c=mk(64,128),t=c.getContext('2d');t.beginPath();t.moveT
   for(let y=18;y<=106;y+=15){t.beginPath();t.moveTo(18,y-3);t.lineTo(46,y+4);ink(t,8,'#fbf5e6');ink(t,4.5,'#d4483b');}t.beginPath();t.moveTo(34,108);t.quadraticCurveTo(52,112,46,124);ink(t,4,'#d4483b');return canvasTex(c);};
 let seamM=null;
 // a seam shows on e for t seconds, if you carry something that could rip it
-export function showSeam(e,t=SEAM_T){if(seam||e.dying||e.broke>worldClock||!countItem('ripper'))return;seam={e,t,max:t};SFX.rustle(.3,.6);floatText(e.x,e.y+e.h+.8,'loose seam','nice');
+export function showSeam(e,t=SEAM_T){if(seam||e.dying||e.broke>worldClock||e.ripT>0||!countItem('ripper'))return;seam={e,t,max:t};SFX.rustle(.3,.6);floatText(e.x,e.y+e.h+.8,'loose seam','nice');
   if(!warned&&!tut.seen.rip){warned=true;tut.seen.rip=1;toast(`A seam has come loose! ${pad.active?`Get close and press ${actName('interact')}`:touch.on?'Get close and tap it':'Get close and right-click'} to rip the armor open.`,'gold');}}
 const seamDist=()=>Math.min(...[seam.e].concat((seam.e.segs||[]).filter(s=>!s.dying)).map(distTo));
 const distTo=e=>{const p=player;return Math.hypot(Math.max(0,Math.abs(p.x-e.x)-e.w/2),Math.max(0,p.y-(e.y+e.h),e.y-(p.y+p.h)));};
-export const seamNear=()=>!!seam&&!player.dead&&seamDist()<SEAM_R&&!bossHeld(seam.e)&&seam.e.act!=='phase';
+export const seamNear=()=>!!seam&&!!countItem('ripper')&&!player.dead&&seamDist()<SEAM_R&&!bossHeld(seam.e)&&seam.e.act!=='phase';
 // Interact: true when it ripped a seam
 export function seamNow(){if(!seamNear())return false;const e=seam.e,d=e.x>player.x?1:-1;seam=null;gapT=SEAM_GAP;
   if(e.folded){e.folded=false;e.act=null;e.cd=1;}
-  e.broke=worldClock+RIP_T;e.ripT=RIP_T;hurtEnemy(e,Math.max(12,e.max*(e.d.boss?.035:.15)),d,2,true);if(e.dying)return true;e.stun=Math.max(e.stun||0,e.d.boss?.8:1.6);
+  e.ripT=RIP_T;hurtEnemy(e,Math.max(12,e.max*(e.d.boss?.035:.15)),d,2,true);if(e.dying)return true;e.stun=Math.max(e.stun||0,e.d.boss?.8:1.6);
   SFX.tear();shake(.3);kick(d,0,.25);hitPause(.1);rumble(.6,.5,160);floatText(e.x,e.y+e.h+1.2,'RIPPED OPEN!','nice');burst(e.x,e.y+e.h/2,['#fbf8f0','#e9dcc0','#d4483b'],30,7,{grav:8,life:1.1});stat('rips');return true;}
 export const ripMul=e=>e.ripT>0?RIP_MUL:1;
 // parry() calls this: the needle pins whoever struck
@@ -40,11 +40,11 @@ export function stitchFoe(e){if(!countItem('needle')||e.dying)return;e.stun=Math
 const free=(x,y)=>x>1&&x<W-2&&y>1&&y<H-3&&!isSolid(x,y);
 const stand=(x,y)=>free(x,y)&&free(x,y+1)&&(isSolid(x,y-1)||tileAt(x,y-1)===T.PLATFORM);
 // where a fold in direction d would set you down: [x, y] of the cell, or null. The gap starts within two columns, is STEP_MIN to STEP_MAX
-// wide, and the way over it must be open at head height, so walls and gates still stop you. A gap with a sketched bridge across it
+// wide, and the way over it must be open at head height, both where you start and where you land, so walls and gates still stop you. A gap with a sketched bridge across it
 // (T.SKETCH) is meant to be popped, so it can't be folded shut.
 export function foldSpot(d){const p=player,x0=Math.floor(p.x),y0=Math.floor(p.y+.05),near=x=>{for(const k of[0,1,-1,2,-2,3,-3])if(stand(x,y0+k))return y0+k;return null;};
   let g=0;for(let k=1;k<=2&&!g;k++){const x=x0+d*k;if(!free(x,y0)||!free(x,y0+1))return null;if(![0,-1,-2].some(j=>stand(x,y0+j)))g=k;}if(!g)return null;
-  for(let k=g;k<=g+STEP_MAX;k++){const x=x0+d*k,y=near(x);if(k-g>=STEP_MIN&&y!=null&&(near(x+d)!=null||!free(x+d,y))){for(let j=g;j<=k;j++){const c=x0+d*j;for(let r=Math.max(y0,y);r<=Math.max(y0,y)+1;r++)if(!free(c,r))return null;for(let r=Math.min(y0,y)-1;r<=Math.max(y0,y)+1;r++)if(tileAt(c,r)===T.SKETCH)return null;}return[x,y];}
+  for(let k=g;k<=g+STEP_MAX;k++){const x=x0+d*k,y=near(x);if(k-g>=STEP_MIN&&y!=null&&(near(x+d)!=null||!free(x+d,y))){for(let j=g;j<=k;j++){const c=x0+d*j;if(j<k&&(!free(c,y0)||!free(c,y0+1)))return null;for(let r=Math.max(y0,y);r<=Math.max(y0,y)+1;r++)if(!free(c,r))return null;for(let r=Math.min(y0,y)-1;r<=Math.max(y0,y)+1;r++)if(tileAt(c,r)===T.SKETCH)return null;}return[x,y];}
     if(y!=null&&k-g<STEP_MIN)return null;}
   return null;}
 // dashPress() asks this first: true when the page folded instead
@@ -71,4 +71,4 @@ export function updateField(dt){stepCD=Math.max(0,stepCD-dt);
   else if(foldM)foldM.visible=false;
   if(state==='title')seam=null;}
 export function bossSeam(e){gapT=SEAM_GAP;seam=null;showSeam(e,SEAM_T);}
-export function clearField(){seam=null;fold=null;stepCD=0;}
+export function clearField(){seam=null;fold=null;stepCD=0;for(const m of[seamM,foldM])if(m)m.visible=false;}

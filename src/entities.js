@@ -120,7 +120,7 @@ export const bestDrop=(e,id,n)=>{const b=bestiary[e.type];if(b)b.d[id]=(b.d[id]|
 export const DIFF={easy:{n:'Easy',in:.6,hp:.75,elite:.6,lose:0,parry:1.6,d:'Hits hurt less, foes fall sooner, parries are easier and you keep your coins when you get crumpled.'},
   normal:{n:'Normal',in:1,hp:1,elite:1,lose:.25,parry:1,d:'The game as it was balanced.'},
   hard:{n:'Hard',in:1.4,hp:1.3,elite:1.5,lose:.5,parry:1,d:'Foes hit harder and last longer, elites turn up more often, and getting crumpled costs half your coins.'}};
-export let diff='normal';export function setDiff(k){return diff=DIFF[k]?k:'normal';}export const dif=()=>DIFF[diff];
+export let diff='normal';export function setDiff(k){return diff=typeof k==='string'&&Object.hasOwn(DIFF,k)?k:'normal';}export const dif=()=>DIFF[diff];
 export function spawnEnemy(type,x,y){const d=EN[type];const e={type,d,x,y,w:d.w,h:d.h,vx:0,vy:0,hp:d.hp,max:d.hp,face:1,rot:0,t:rand(0,2),timer:rand(.5,2),flash:0,dying:0,onGround:false,step:d.step,kb:0,hitCD:0};
   e.sw=d.fw/60;e.sh=d.fh/60;const fr=FOERIG[d.sheet];e.rig=makeRig(fr[0],fr[1],d.sheet);e.mesh=e.rig.mesh;e.mesh.position.z=.1+enemies.length%8*.006;enemies.push(e);if(inkMoon&&isNight()&&!d.boss&&!d.worm){e.inked=true;e.hp=e.max=Math.round(e.hp*1.7);}
   // an awakened world (awaken.js) makes every foe tougher; the Leviathan's segments share its life, so they are skipped

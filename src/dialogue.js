@@ -75,7 +75,9 @@ function finish(){while(D.n<D.chars.length){if(D.exprAt[D.n])setExpr(D.exprAt[D.
 // a line is fully shown: the arrow, or the answers when it is the last one of a question
 const asking=()=>!!D&&D.done&&!!D.c.ask&&D.i===D.c.lines.length-1;
 function ended(){D.done=true;if(!asking()){$('dlgNext').hidden=false;return;}const h=$('dlgAsk');h.innerHTML='';D.sel=0;D.askAt=performance.now();
-  D.c.ask.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.textContent=o.t;b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();dlgPick(i);});b.addEventListener('pointerenter',()=>{if(D){D.sel=i;mark();}});h.appendChild(b);});h.hidden=false;mark();}
+  const c=D.c;D.c.ask.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.textContent=o.t;
+    // screen readers only send the click; after a press it finds this question already answered
+    b.addEventListener('click',e=>{e.stopPropagation();if(D&&D.c===c)dlgPick(i);});b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();dlgPick(i);});b.addEventListener('pointerenter',()=>{if(D){D.sel=i;mark();}});h.appendChild(b);});h.hidden=false;mark();}
 function mark(){[...$('dlgAsk').children].forEach((b,i)=>b.classList.toggle('sel',i===D.sel));}
 export function dlgMove(d){if(!asking())return;const n=D.c.ask.length;D.sel=(D.sel+d+n)%n;mark();tone(520,560,.04,'triangle',.04);}
 // a moment's grace, so a press meant to skip the text can't answer for you

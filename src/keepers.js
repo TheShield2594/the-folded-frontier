@@ -56,7 +56,7 @@ function planPine(){const[a,b]=BIO.snow,t=[];for(let x=Math.max(3,a);x<=Math.min
 function snowSpot(x){for(let y=Math.min(H-14,surf[x]+6);y>surf[x]-5;y--){const t=tiles[idx(x,y)];if(t===T.AIR||t===T.BLOOM||t===T.DRIFT||t===T.TUFT)continue;if(t!==T.SNOW)return -1;
   for(let j=1;j<=8;j++){const i=idx(x,y+j);if(walls[i]>=2||j>1&&tiles[i]!==T.AIR)return -1;}return y+1;}return -1;}
 function press(put){const k=BIO.pine;let n=0;k.nw=(k.nw||[]).filter(x=>{if(Math.abs(x-k.c)>k.r)return true;const y=snowSpot(x);if(y>0){put(x,y,T.FLATP,5+Math.floor(hash(x)*4));n++;}return false;});
-  for(const x of k.t){if(Math.abs(x-k.c)>k.r)continue;const y=treeAt(x);if(y<0||tiles[idx(x,y)]!==T.TRUNK)continue;let h=0;while(tiles[idx(x,y+h)]===T.TRUNK)h++;for(let j=1;j<h;j++)put(x,y+j,T.AIR,0);put(x,y,T.FLATP,Math.min(15,h));n++;}return n;}
+  for(const x of k.t){if(Math.abs(x-k.c)>k.r)continue;const y=treeAt(x);if(y<0||tiles[idx(x,y)]!==T.TRUNK)continue;let h=0;while(tiles[idx(x,y+h)]===T.TRUNK&&walls[idx(x,y+h)]<2)h++;if(tiles[idx(x,y+h)]===T.TRUNK)continue;for(let j=1;j<h;j++)put(x,y+j,T.AIR,0);put(x,y,T.FLATP,Math.min(15,h));n++;}return n;}
 // a flat pine stands up again, as tall as there is room for (it stays down where something was built over it)
 function stand(x,put){if(!BIO.pine.t.includes(x))return 0;const y=treeAt(x);if(y<0||tiles[idx(x,y)]!==T.FLATP)return 0;const h=meta[idx(x,y)]||6;let n=1;while(n<h&&tiles[idx(x,y+n)]===T.AIR&&walls[idx(x,y+n)]<2)n++;if(n<3)return 0;
   for(let j=0;j<n;j++)put(x,y+j,T.TRUNK,j===n-1?3:0);if(put===setTile){burst(x+.5,y+n,['#fbf8f0','#e6f1f7','#3f7a5b'],16,4,{grav:5,life:.9,up:2});burst(x+.5,y+.3,['#fbf8f0','#e6f1f7'],8,3,{grav:6});SFX.rustle(.25,.5);}return 1;}

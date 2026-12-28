@@ -107,6 +107,9 @@ function saveFail(t0){perfSave(performance.now()-t0,last?last.json.length:0,fals
 // takes the world as it is now and stores it; resolves true once it is stored, false (with a warning toast) if storage refused it
 export function save(){const t0=performance.now();let json,A;try{json=JSON.stringify(saveData());A=[tiles,walls,meta,explored].map(a=>a.slice());}catch(e){return Promise.resolve(saveFail(t0));}last={json,A,uid};const w=W,h=H;const sent=ok=>{srvSaved();return ok;};
   return saveQ=saveQ.then(()=>writeSave(json,A,w,h)).then(n=>{saveMeta();perfSave(performance.now()-t0,json.length,true,n);saveWarned=false;return true;},()=>{snap=null;return saveFail(t0);}).then(sent);}
+// gives a stored save from before worlds had ids the id its world got on load, and changes nothing else in it
+export function saveUid(){const L=last,u=uid;return saveQ=saveQ.then(async()=>{if(last!==L||!L||okUid(L.uid))return true;const d=JSON.parse(L.json);d.uid=u;const json=JSON.stringify(d);
+  if(L.A)await writeSave(json,L.A,L.w,L.h);else await putRec(SAVE_KEY,json);L.json=json;L.uid=u;return true;}).catch(()=>false);}
 // how many regions the last stored save wrote (the tests check that a small change writes one)
 export const savedRegions=()=>lastRegions;
 export const saveIdle=()=>saveQ;

@@ -11,7 +11,7 @@
 //                                       If-None-Match: * refuses with 409 if there already is one
 //   DELETE /api/saves/<player>/<world>  removes it (moved to <FF_DATA>/trash/, never deleted outright)
 //   POST   /api/players/<player>/pin    sets a PIN on a name that has none (X-FF-Pin: <pin>), or checks it
-// A name with a PIN answers only calls that carry it in X-FF-Pin (403 without). It is kept hashed in saves/<player>/.pin; delete
+// A name with a PIN answers only calls that carry it in X-FF-Pin (403 without, 429 for a minute after 8 wrong ones in a row). It is kept hashed in saves/<player>/.pin; delete
 // that file to clear a forgotten one.
 // Names are 1-64 of A-Z a-z 0-9 _ -. Writes go to a temp file that is synced and renamed over the old one, so a crash
 // or power cut mid-write never leaves half a save.
@@ -50,7 +50,10 @@ export function makeServer(o = {}) {
     req.on('end', () => n > maxB ? no(big()) : ok(Buffer.concat(parts))); req.on('error', no);
   });
   // a PIN that checked out is remembered (hashed), so scrypt runs once per name and not on every save; wrong ones wait
-  const scrypt = (pin, salt) => new Promise((ok, no) => crypto.scrypt(pin, salt, 32, (e, k) => e ? no(e) : ok(k)));
+  // (one hash at a time, since scrypt shares its worker threads with the file calls), and after PIN_TRIES in a row the name only
+  // answers the PIN already remembered for PIN_WAIT ms
+  let hashing = Promise.resolve(); const wrong = new Map(), PIN_TRIES = 8, PIN_WAIT = o.pinWait ?? 60000;
+  const scrypt = (pin, salt) => { const p = hashing.then(() => new Promise((ok, no) => crypto.scrypt(pin, salt, 32, (e, k) => e ? no(e) : ok(k)))); hashing = p.catch(() => {}); return p; };
   const pinFile = player => path.join(saves, player, '.pin'), pinOK = new Map();
   const quick = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
   async function pinCheck(player, pin) {
@@ -58,8 +61,13 @@ export function makeServer(o = {}) {
     if (t === null) return true;
     const { salt, hash } = JSON.parse(t);
     if (pin && pinOK.get(player) === quick(pin, salt)) return true;
-    if (pin && crypto.timingSafeEqual(await scrypt(pin, salt), Buffer.from(hash, 'hex'))) { pinOK.set(player, quick(pin, salt)); return true; }
-    if (pin) await new Promise(ok => setTimeout(ok, 700));
+    if (!pin) return false;
+    // counted before the hash, so guesses sent all at once are held to the same number
+    let w = wrong.get(player); if (!w || w.n >= PIN_TRIES && Date.now() > w.t + PIN_WAIT) wrong.set(player, w = { n: 0, t: 0 });
+    if (w.n >= PIN_TRIES) throw Object.assign(new Error('too many wrong PINs, wait a minute'), { code: 429 });
+    w.n++; w.t = Date.now();
+    if (crypto.timingSafeEqual(await scrypt(pin, salt), Buffer.from(hash, 'hex'))) { wrong.delete(player); pinOK.set(player, quick(pin, salt)); return true; }
+    await new Promise(ok => setTimeout(ok, 700));
     return false;
   }
   const stat = f => fs.stat(f, { bigint: true }).catch(e => { if (e.code === 'ENOENT') return null; throw e; });
@@ -140,6 +148,7 @@ export function makeServer(o = {}) {
   }
 
   return http.createServer((req, res) => handle(req, res).catch(e => {
+    if (e.code === 429) return send(res, 429, { error: e.message }, { 'Retry-After': '60' });
     if (e.code !== 413) console.error('save server:', e);
     if (!res.headersSent) send(res, e.code === 413 ? 413 : 500, { error: e.code === 413 ? 'save too large' : 'server error' }, e.code === 413 ? { Connection: 'close' } : {});
     else res.destroy();

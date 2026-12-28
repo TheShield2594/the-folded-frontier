@@ -746,22 +746,23 @@ test('the First Page can be asked to rest: it listens, needs the pages that answ
     out.noWord=__open(e);
     g.lore.f.ember=1;out.opens=__open(e);
     // nothing hurts it while it listens, and it goes back to the fight if nobody asks
-    const hp=e.hp;g.hurtEnemy(e,500,1);out.held=e.hp===hp&&e.act==='listen';for(let i=0;i<220&&e.act==='listen';i++)g.updateEnemies(1/30);out.gaveUp=e.act!=='listen';
+    const hp=e.hp;g.hurtEnemy(e,500,1);e.st={burn:3};e.burnT=0;e.burnDmg=1e6;g.updateEnemies(1/30);e.st=null;out.held=e.hp===hp&&e.act==='listen';for(let i=0;i<220&&e.act==='listen';i++)g.updateEnemies(1/30);out.gaveUp=e.act!=='listen';
     // asked without the page that answers: no progress, the fight goes on
     __open(e);out.near=g.askNear();out.took=g.askNow();out.again=g.askNow();__talk();out.noAnswer=[e.asks,e.act,e.asked||false];
     // each answer moves the fight on a phase
     g.lore.f.l4=1;__open(e);g.askNow();out.first=__talk();out.p1=[e.asks,e.phase,e.act];
     for(const k of['king','crane','lev','folio'])g.lore.f[k]=1;__open(e);g.askNow();__talk();out.p2=[e.asks,e.phase];
-    g.lore.f.l5=1;g.player.partners.push('lumi');__open(e);g.askNow();out.last=__talk();out.rest=[e.asked,e.act,g.lore.end,!!g.quests.unfolded];
+    g.lore.f.l5=1;g.player.partners.push('lumi');__open(e);g.askNow();out.last=__talk();out.rest=[e.asked,e.act,g.lore.end||null,!!g.quests.unfolded];
     out.loot=g.pickups.length;for(let i=0;i<200&&!g.quests.unfolded;i++)g.updateEnemies(1/30);
-    out.done=!!g.quests.unfolded;out.boss=!!g.boss;out.dropped=g.pickups.some(k=>k.id==='foldblade');
+    out.done=!!g.quests.unfolded;out.boss=!!g.boss;out.dropped=g.pickups.some(k=>k.id==='foldblade');out.end=g.lore.end;
     for(let i=0;i<120&&!g.isAwake();i++)g.updateAwaken(1/30);out.awake=g.isAwake();g.findLore('awake',true);out.page=g.loreRead('awake').includes('somebody to ask');g.clearDlg();
     return out;});
   expect(r.noWord).not.toBe('listen');expect(r.opens).toBe('listen');expect(r.held).toBe(true);expect(r.gaveUp).toBe(true);
   expect([r.near,r.took,r.again]).toEqual([true,true,false]);expect(r.noAnswer).toEqual([0,null,false]);
   expect(r.first).toEqual(['The First Page','You','The First Page']);expect(r.p1).toEqual([1,1,'phase']);expect(r.p2).toEqual([2,2]);
   expect(r.last).toEqual(['The First Page','You','The First Page','Wren','Lumi','The First Page']);
-  expect(r.rest).toEqual([true,'defeat','asked',false]);
+  // recorded once it has lain down, so a save in between can't keep an ending that didn't happen
+  expect(r.rest).toEqual([true,'defeat',null,false]);expect(r.end).toBe('asked');
   expect([r.done,r.boss,r.dropped,r.awake,r.page]).toEqual([true,false,true,true,true]);
   // the ending comes back with the save, and a fought ending keeps its own page
   await pauseGame(page);await page.click('#quitBtn');
@@ -853,15 +854,17 @@ test('paper tricks in the open: seams tear armor, a dash folds a gap shut and a 
   await boot(page);await newSmallWorld(page);
   const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,out={};g.clearDlg();p.hp=p.max=400;
     const e=g.spawnEnemy('king',p.x+3,p.y);e.act=null;e.stun=99;e.cd=9;g.bossSeam(e);out.needsTool=!g.seamOn();
-    g.addItem('ripper',1);g.bossSeam(e);out.shows=g.seamOn()===e;p.x=e.x-30;out.far=g.seamNow();p.x=e.x-e.w/2-1;p.y=e.y;const h=e.hp;out.rip=g.seamNow();out.hurt=e.hp<h;out.once=g.seamNow();
+    g.addItem('ripper',1);g.bossSeam(e);out.shows=g.seamOn()===e;p.x=e.x-30;out.far=g.seamNow();p.x=e.x-e.w/2-1;p.y=e.y;const at=p.inv.findIndex(s=>s&&s.id==='ripper'),tool=p.inv[at];p.inv[at]=null;out.stowed=g.seamNow();p.inv[at]=tool;const h=e.hp;out.rip=g.seamNow();out.hurt=e.hp<h;out.once=g.seamNow();
     const hit=(rip)=>{e.ripT=rip?5:0;e.broke=rip?g.worldClock+5:0;const a=e.hp;g.hurtEnemy(e,40,1,0);return a-e.hp;};out.softer=hit(true)>hit(false);g.enemies.splice(0).forEach(q=>g.removeEnemy(q));g.setBoss(null);
     // a parry pins the attacker only with the needle
     const z=g.spawnEnemy('zombie',p.x+1,p.y);g.stitchFoe(z);out.noNeedle=!z.sewn;g.addItem('needle',1);g.stitchFoe(z);out.sewn=z.stun>=3;
     // gaps: 3 to 11 columns fold, narrower and wider don't, and walls stop it
     const Y=g.H-30,X=g.SPAWNX,put=(x,y,t)=>{g.tiles[y*g.W+x]=t;},gap=w=>{for(let x=X-5;x<X+30;x++)for(let y=Y-6;y<Y+6;y++)put(x,y,0);for(let x=X-4;x<=X;x++)put(x,Y-1,g.T.STONE);for(let x=X+1+w;x<X+w+6;x++)put(x,Y-1,g.T.STONE);p.x=X+.5;p.y=Y;};
     out.gaps=[2,3,11,12].map(w=>{gap(w);const s=g.foldSpot(1);return s?s[0]-X:0;});gap(6);for(let y=Y-4;y<Y+4;y++)put(X+3,y,g.T.STONE);out.wall=g.foldSpot(1);
+    // nor does it hop a low wall to a higher ledge
+    gap(6);for(let x=X+7;x<X+12;x++){put(x,Y-1,0);put(x,Y+2,g.T.STONE);}out.up=!!g.foldSpot(1);for(let y=Y;y<Y+3;y++)put(X+4,y,g.T.STONE);out.lowWall=g.foldSpot(1);
     gap(6);p.onGround=true;p.dashCD=0;out.noFolder=g.foldStep(1);g.addItem('folder',1);out.fold=g.foldStep(1)&&Math.floor(p.x)===X+7&&p.y===Y;p.onGround=true;out.rests=g.foldStep(-1);return out;});
-  expect(r).toEqual({needsTool:true,shows:true,far:false,rip:true,hurt:true,once:false,softer:true,noNeedle:true,sewn:true,gaps:[0,4,12,0],wall:null,noFolder:false,fold:true,rests:false});
+  expect(r).toEqual({needsTool:true,shows:true,far:false,stowed:false,rip:true,hurt:true,once:false,softer:true,noNeedle:true,sewn:true,gaps:[0,4,12,0],wall:null,up:true,lowWall:null,noFolder:false,fold:true,rests:false});
 });
 
 test('character arcs: partners fall out with you, wait, and are changed by the answer; so are the townsfolk',async({page})=>{
@@ -1754,10 +1757,13 @@ test('the candles call the Ink Moon once the four keepers have fallen',async({pa
     let n=0;for(let x=sx-9;x<=sx+9;x++)if(g.tileAt(x,sy)===g.T.PEDESTAL){g.setTile(x,sy+1,g.T.CANDLE);n++;}o.lit=[n,g.candlesLit()];
     g.checkRitual();o.early=!!g.BIO.call;g.setQuests({king:1,crane:1,lev:1,folio:1});
     g.checkRitual();o.day=[g.BIO.call,g.inkMoon,!!g.boss];
-    let cx=0;for(let x=sx-9;x<=sx+9&&!cx;x++)if(g.tileAt(x,sy+1)===g.T.CANDLE)cx=x;g.setTile(cx,sy+1,g.T.AIR);const five=g.candlesLit();g.checkRitual();o.out=[five<5,g.BIO.call];g.setTile(cx,sy+1,g.T.CANDLE);
-    g.setWorldTime(22);g.checkRitual();o.night=[g.BIO.call,g.inkMoon,!!g.boss];g.checkRitual();o.boss=g.boss&&g.boss.type;return o;});
+    let cx=0;for(let x=sx-9;x<=sx+9&&!cx;x++)if(g.tileAt(x,sy+1)===g.T.CANDLE)cx=x;g.setTile(cx,sy+1,g.T.AIR);const five=g.candlesLit();p.x=sx+60;g.checkRitual();p.x=sx;o.out=[five<5,g.BIO.call];g.setTile(cx,sy+1,g.T.CANDLE);
+    g.setWorldTime(22);g.checkRitual();o.night=[g.BIO.call,g.inkMoon,!!g.boss];g.checkRitual();o.boss=g.boss&&g.boss.type;
+    // called by day: the moon rises at the next dusk by itself (too early in the world for a natural one)
+    for(const e of g.enemies)g.removeEnemy(e);g.setEnemies([]);g.setBoss(null);g.setInkMoon(false);g.setNightsSeen(0);g.BIO.call=0;g.setWorldTime(19.49);g.checkRitual();o.eve=[g.BIO.call,g.inkMoon];p.hp=p.max=1e6;g.startPlay();return o;});
   expect(r.lit[1]).toBeGreaterThanOrEqual(5);expect(r.early).toBe(false);expect(r.day).toEqual([1,false,false]);
   expect(r.night).toEqual([1,true,false]);expect(r.boss).toBe('unfolded');if(r.out[0])expect(r.out[1]).toBe(0);
+  expect(r.eve).toEqual([1,false]);await until(page,async()=>(await import('/src/game.js')).inkMoon);
 });
 
 test('music: a track per boss, dungeon and layer; and each dungeon boss has its Journal page',async({page})=>{
@@ -1812,7 +1818,7 @@ test.describe('server saves',()=>{
     // an answer lost on the way back is recognised as our own upload, not a clash
     drop=true;expect(await setCoins(page,112)).toBe('offline');expect(await setCoins(page,113)).toBe('ok');quiet(page);
     // another device: sign in, load it, play on
-    const ctx=await browser.newContext({viewport:{width:640,height:420}}),b=await ctx.newPage();b.errors=[];await b.addInitScript(()=>localStorage.setItem('folded-frontier-settings',JSON.stringify({snd:false,intro:false,hints:false})));
+    const ctx=await browser.newContext({viewport:{width:640,height:420}}),b=await ctx.newPage();b.errors=[];b.on('pageerror',e=>b.errors.push(String(e)));b.on('console',m=>{const u=m.location().url||'';if(m.type()==='error'&&!/^https?:\/\/fonts\./.test(u)&&!/favicon\.ico$/.test(u))b.errors.push(m.text());});await b.addInitScript(()=>localStorage.setItem('folded-frontier-settings',JSON.stringify({snd:false,intro:false,hints:false})));
     await wire(b);await b.goto(page.url());await expect(b.locator('#srvBtn')).toBeVisible();await until(b,async()=>(await import('/src/game.js')).booted);await b.click('#srvBtn');await connect(b);
     await b.click('.srvRow button');await until(b,async()=>(await import('/src/game.js')).state==='play');
     expect(await b.evaluate(async()=>{const g=await import('/src/game.js');return [g.player.coins,g.seedText];})).toEqual([113,SEED]);expect(await setCoins(b,200)).toBe('ok');
@@ -1828,20 +1834,27 @@ test.describe('server saves',()=>{
     // the first device now takes the server's
     expect(await setCoins(page,250)).toBe('clash');await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvTheirs');
     await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===300;});expect((await files()).length).toBe(2);
-    quiet(page);await ctx.close();
+    quiet(page);quiet(b);expect(b.errors).toEqual([]);await ctx.close();
   });
 
   test('the server away: play goes on, and the next save catches up; an older save and a PIN',async({page})=>{
     await wire(page);await boot(page);await newSmallWorld(page);
     // a save from before worlds had ids
-    await page.evaluate(async()=>{const g=await import('/src/game.js');await g.save();const d=await g.storedSave();delete d.uid;await g.storeSave(JSON.stringify(d));});
+    await page.evaluate(async()=>{const g=await import('/src/game.js');await g.save();const d=await g.storedSave();delete d.uid;await g.storeSave(JSON.stringify(d));});const was=await savedWorld(page);
     await page.reload();await expect(page.locator('#srvBtn')).toBeVisible();await until(page,async()=>(await import('/src/game.js')).booted);await page.click('#srvBtn');await connect(page,'4321');await st(page);
+    // giving it an id changes nothing else, though the title screen has moved the live world on
+    const now=await savedWorld(page);expect(now.uid).toMatch(/^smoke-test-s-/);expect([now.p.x,now.p.y,now.time]).toEqual([was.p.x,was.p.y,was.time]);
     let l=await files();expect(l.error).toBe('wrong PIN');
     await page.click('#srvClose');await page.click('#contBtn');await until(page,async()=>(await import('/src/game.js')).state==='play');
     down=true;expect(await setCoins(page,77)).toBe('offline');expect((await savedWorld(page)).p.coins).toBe(77);
     // a different world can't push this one out of the browser while it isn't on the server
     await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
     await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===77;});
-    down=false;expect(await setCoins(page,78)).toBe('ok');quiet(page);
+    down=false;expect(await setCoins(page,78)).toBe('ok');
+    // signed out, a save is remembered as not sent; a failed sign-in under another name forgets nothing; signing in again sends it
+    const rec=()=>page.evaluate(async()=>{const g=await import('/src/game.js');return JSON.parse(localStorage.getItem('folded-frontier-server')).w[g.last.uid];});
+    await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvOff');await setCoins(page,79);const r=await rec();expect([r.dirty,!!r.rev]).toEqual([1,true]);
+    await page.fill('#srvName','bob');await page.fill('#srvPass','nope');await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');await setCoins(page,80);expect((await rec()).rev).toBe(r.rev);
+    await connect(page,'4321');await st(page);const r2=await rec();expect([r2.dirty,r2.rev!==r.rev,!!r2.clash]).toEqual([0,true,false]);quiet(page);
   });
 });

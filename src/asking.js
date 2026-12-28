@@ -10,7 +10,7 @@ import {
 // boss.js); Interact near it asks. It answers with a question of its own, and you can only reply if you have found the Journal
 // page that knows (ASKS[n].know, one list per way of knowing it). Each reply pulls the fight on to its next phase, so the
 // asking path still meets every attack; the third lays the First Page to rest (e.asked, bossRest). Fighting on works as ever.
-// How it ended is saved as lore.end ('asked', or unset when it was fought).
+// How it ended is saved as lore.end ('asked', or unset when it was fought), by killEnemy() once it has lain down.
 export const LISTEN_T=6,ASK_FIRST=7,ASK_GAP=13,ASK_R=8;
 export const ASKS=[
   {know:[['l4']],miss:'how the folds began to fail, in one of Wren\'s later letters',
@@ -56,7 +56,7 @@ export function askNow(){if(!askNear())return false;const e=boss,n=e.asks,A=ASKS
     [wrenSpeaker(e),['{surprised}You read my letters! {happy}I was never sure that anyone would.','{sad}We were so careful with the folds that we forgot to be careful with the *paper.* {neutral}Thank you for being kinder than we were.',lumi?'{happy}Is that Lumi\'s light? I can see it from in here. I could *always* see it.':'{happy}Leave a lantern in the window for me.']],
     ...(lumi?[[partnerSpeaker('lumi'),['{surprised}*Wren?* {happy}I kept it lit. Every night, I kept it ~lit.~']]]:[]),
     [P,['{happy}Then I will lie down now.','{neutral}~Goodnight,~ small fold.']]],
-    ()=>{if(!live())return;e.talking=false;e.asked=true;lore.end='asked';stat('asked');bossRest(e);burst(e.x,e.y+e.h/2,['#fff3c0','#fbf8f0','#f1c04f'],30,3,{grav:-1,life:1.6,bright:1});});
+    ()=>{if(!live())return;e.talking=false;e.asked=true;bossRest(e);burst(e.x,e.y+e.h/2,['#fff3c0','#fbf8f0','#f1c04f'],30,3,{grav:-1,life:1.6,bright:1});});
   return true;}
 // the altar tells whoever knows the word what they still have to find out
 export function altarHint(){if(!askWord()||quests.unfolded)return;const miss=ASKS.filter((a,n)=>!askKnown(n));

@@ -72,14 +72,23 @@ test('a name with a PIN answers only to it', async () => {
   const pin = p => ({ headers: { 'X-FF-Pin': p } });
   assert.equal((await fetch(base + '/api/players/dot/pin', { method: 'POST', ...pin('12') })).status, 401);
   assert.equal((await call('/api/players/dot/pin', { method: 'POST' })).status, 400);
-  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('1234') })).status, 201);
-  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('1234') })).status, 200);
+  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('pin-1234') })).status, 201);
+  assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('pin-1234') })).status, 200);
   assert.equal((await call('/api/players/dot/pin', { method: 'POST', ...pin('9999') })).status, 403);
   for (const p of ['', '9999']) for (const [u, o] of [['', {}], ['/w1', {}], ['/w1', { method: 'PUT', body: '{}' }], ['/w1', { method: 'DELETE' }]])
     assert.equal((await call('/api/saves/dot' + u, { ...o, ...pin(p) })).status, 403);
-  const l = await (await call('/api/saves/dot', pin('1234'))).json();
+  const l = await (await call('/api/saves/dot', pin('pin-1234'))).json();
   assert.deepEqual(l.map(w => w.world), ['w1']);
-  assert.ok(!(await fs.readFile(path.join(data, 'saves', 'dot', '.pin'), 'utf8')).includes('1234'));
+  assert.ok(!(await fs.readFile(path.join(data, 'saves', 'dot', '.pin'), 'utf8')).includes('pin-1234'));
+});
+
+test('guessing a PIN is stopped after a few tries, but not for whoever has it', async () => {
+  const pin = p => ({ headers: { 'X-FF-Pin': p } });
+  assert.equal((await call('/api/players/eve/pin', { method: 'POST', ...pin('right') })).status, 201);
+  assert.equal((await call('/api/saves/eve', pin('right'))).status, 200);
+  const r = await Promise.all(Array.from({ length: 20 }, (_, i) => call('/api/saves/eve', pin('no' + i)).then(r => r.status)));
+  assert.deepEqual([r.filter(s => s === 403).length, r.filter(s => s === 429).length], [8, 12]);
+  assert.equal((await call('/api/saves/eve', pin('right'))).status, 200);
 });
 
 test('bad input is refused', async () => {

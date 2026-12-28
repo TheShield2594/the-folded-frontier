@@ -1,6 +1,7 @@
 // Saves on the self-hosted server (issue #57): the game's side of server/save-server.mjs. Off until the player connects.
 import {
   $,confirmTap,initAudio,last,loadCode,okUid,packLast,save,SIZES,toast,
+  saveUid,
 } from './game.js';
 
 // ================= server saves =================
@@ -37,7 +38,8 @@ const failSt=e=>setSt(e instanceof SrvErr?(e.code===401||e.code===403?'auth':e.c
 
 // ---- sending: one upload at a time, always of the newest save
 let sendP=null,again=false;
-export function srvSaved(){if(!srv.on||!last||!okUid(last.uid))return;recOf(last.uid).dirty=1;keep();srvSend();}
+// while disconnected a world the server knows is still marked, so signing in again sends it or finds the clash
+export function srvSaved(){if(!last||!okUid(last.uid)||!srv.on&&!srv.w[last.uid])return;recOf(last.uid).dirty=1;keep();if(srv.on)srvSend();}
 export function srvSend(){if(sendP){again=true;return sendP;}
   return sendP=(async()=>{do{again=false;await sendOnce();}while(again&&srvS.st==='ok');})().catch(e=>{console.warn('Server save:',e.message);failSt(e);}).finally(()=>{sendP=null;});}
 async function sendOnce(){if(!srv.on||!last||last.bad||!okUid(last.uid))return;const L=last,u=L.uid,r=recOf(u);if(r.clash)return setSt('clash');setSt('busy');
@@ -59,8 +61,8 @@ async function hello(tries){const h=await health();srvS.found=!!h;showBtns();if(
   if(!srv.on)return;if(!h){setSt('offline');return;}try{await srvCheck();}catch(e){failSt(e);}}
 export function srvBoot(){return bootP||(bootP=/\.github\.io$/.test(location.hostname)?Promise.resolve():hello(5));}
 async function srvCheck(){srvS.worlds=await(await api('saves/'+srv.player,{},4000)).json();newer=null;
-  // a save from before worlds had ids: store it again with the one it got on load
-  if(last&&!last.bad&&!okUid(last.uid))await save();
+  // a save from before worlds had ids: put the one it got on load into it (not a new save: the title screen moves the player and the clock)
+  if(last&&!last.bad&&!okUid(last.uid))await saveUid();
   const u=last&&!last.bad&&last.uid;if(!okUid(u))return setSt('ok');
   const r=recOf(u),w=srvS.worlds.find(w=>w.world===u);
   if(w&&w.rev!==r.rev&&!await ours(u,r)){if(r.rev&&!r.dirty&&!r.clash)newer=u;else r.clash=1;}else r.clash=0;
@@ -98,13 +100,13 @@ function drawSrv(){const L=$('srvLine'),r=last&&srv.w[last.uid];L.hidden=!srv.on
   for(const b of $('srvBox').querySelectorAll('button:not(#srvClose),input'))b.disabled=busy;
   if(srv.on&&!srvS.worlds.length&&!busy)ul.textContent='No worlds on the server yet. Yours goes there the next time it saves.';}
 async function list(){srvS.worlds=await(await api('saves/'+srv.player)).json();}
-const say4=e=>e instanceof SrvErr?({401:'The server asks for its password, or that one is wrong.',403:'That name has a PIN, and this isn\'t it.',404:'That world is no longer on the server.',409:'That world just changed on the server. Try again.',413:'The server says this world is too large.'}[e.code]||'The server ran into a problem.'):e.name==='TimeoutError'||e instanceof TypeError?'The server can\'t be reached.':e.message;
+const say4=e=>e instanceof SrvErr?({401:'The server asks for its password, or that one is wrong.',403:'That name has a PIN, and this isn\'t it.',404:'That world is no longer on the server.',409:'That world just changed on the server. Try again.',413:'The server says this world is too large.',429:'Too many wrong PINs. Wait a minute and try again.'}[e.code]||'The server ran into a problem.'):e.name==='TimeoutError'||e instanceof TypeError?'The server can\'t be reached.':e.message;
 async function run(f){if(busy)return;busy=true;msg='';drawSrv();try{await f();}catch(e){console.warn('Server saves:',e.message);msg=say4(e);}busy=false;drawSrv();}
 export function openSrv(){msg='';$('srvName').value=srv.player;$('srvPass').value=srv.pass;$('srvPin').value=srv.pin;$('srvBox').hidden=false;drawSrv();if(srv.on)run(async()=>{if(sendP)await sendP;await list();});}
 async function connect(){const player=$('srvName').value.trim(),pass=$('srvPass').value,pin=$('srvPin').value.trim();
   if(!/^[A-Za-z0-9_-]{1,64}$/.test(player))throw new Error('A name can use letters, numbers, - and _, with no spaces.');if(/[^\x20-\x7e]/.test(pass))throw new Error('That password has characters a server password can\'t have.');
-  const old=[srv.player,srv.pass,srv.pin];if(player!==srv.player)srv.w={};Object.assign(srv,{player,pass,pin});
-  try{if(pin)await api(`players/${player}/pin`,{method:'POST'});await list();}catch(e){[srv.player,srv.pass,srv.pin]=old;throw e;}
+  const old=[srv.player,srv.pass,srv.pin,srv.w];if(player!==srv.player)srv.w={};Object.assign(srv,{player,pass,pin});
+  try{if(pin)await api(`players/${player}/pin`,{method:'POST'});await list();}catch(e){[srv.player,srv.pass,srv.pin,srv.w]=old;throw e;}
   srv.on=true;srvS.st='';keep();await srvCheck();if(sendP)await sendP;await list();}
 $('srvBtn').addEventListener('click',()=>{initAudio();openSrv();});$('srv2Btn').addEventListener('click',openSrv);
 $('srvClose').addEventListener('click',()=>{$('srvBox').hidden=true;});
