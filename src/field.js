@@ -41,10 +41,10 @@ const free=(x,y)=>x>1&&x<W-2&&y>1&&y<H-3&&!isSolid(x,y);
 const stand=(x,y)=>free(x,y)&&free(x,y+1)&&(isSolid(x,y-1)||tileAt(x,y-1)===T.PLATFORM);
 // where a fold in direction d would set you down: [x, y] of the cell, or null. The gap starts within two columns, is STEP_MIN to STEP_MAX
 // wide, and the way over it must be open at head height, both where you start and where you land, so walls and gates still stop you. A gap with a sketched bridge across it
-// (T.SKETCH) is meant to be popped, so it can't be folded shut.
+// (T.SKETCH), level with the banks or up to 8 rows under them (built up since), is meant to be popped, so it can't be folded shut.
 export function foldSpot(d){const p=player,x0=Math.floor(p.x),y0=Math.floor(p.y+.05),near=x=>{for(const k of[0,1,-1,2,-2,3,-3])if(stand(x,y0+k))return y0+k;return null;};
   let g=0;for(let k=1;k<=2&&!g;k++){const x=x0+d*k;if(!free(x,y0)||!free(x,y0+1))return null;if(![0,-1,-2].some(j=>stand(x,y0+j)))g=k;}if(!g)return null;
-  for(let k=g;k<=g+STEP_MAX;k++){const x=x0+d*k,y=near(x);if(k-g>=STEP_MIN&&y!=null&&(near(x+d)!=null||!free(x+d,y))){for(let j=g;j<=k;j++){const c=x0+d*j;if(j<k&&(!free(c,y0)||!free(c,y0+1)))return null;for(let r=Math.max(y0,y);r<=Math.max(y0,y)+1;r++)if(!free(c,r))return null;for(let r=Math.min(y0,y)-1;r<=Math.max(y0,y)+1;r++)if(tileAt(c,r)===T.SKETCH)return null;}return[x,y];}
+  for(let k=g;k<=g+STEP_MAX;k++){const x=x0+d*k,y=near(x);if(k-g>=STEP_MIN&&y!=null&&(near(x+d)!=null||!free(x+d,y))){for(let j=g;j<=k;j++){const c=x0+d*j;if(j<k&&(!free(c,y0)||!free(c,y0+1)))return null;for(let r=Math.max(y0,y);r<=Math.max(y0,y)+1;r++)if(!free(c,r))return null;for(let r=Math.max(y0,y)+1;r>=Math.min(y0,y)-8&&r>0;r--){if(tileAt(c,r)===T.SKETCH)return null;if(r<Math.min(y0,y)&&isSolid(c,r))break;}}return[x,y];}
     if(y!=null&&k-g<STEP_MIN)return null;}
   return null;}
 // dashPress() asks this first: true when the page folded instead

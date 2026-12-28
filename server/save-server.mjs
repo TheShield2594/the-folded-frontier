@@ -10,7 +10,8 @@
 //   PUT    /api/saves/<player>/<world>  stores the body (any JSON); If-Match: <rev> refuses with 409 if it changed
 //                                       If-None-Match: * refuses with 409 if there already is one
 //   DELETE /api/saves/<player>/<world>  removes it (moved to <FF_DATA>/trash/, never deleted outright)
-//   POST   /api/players/<player>/pin    sets a PIN on a name that has none (X-FF-Pin: <pin>), or checks it
+//   POST   /api/players/<player>/pin    sets a PIN on a name that has none (X-FF-Pin: <pin>, percent-encoded as the game
+//                                      does; a plain one with no % in it needs no encoding), or checks it
 // A name with a PIN answers only calls that carry it in X-FF-Pin (403 without, 429 for a minute after 8 wrong ones in a row). It is kept hashed in saves/<player>/.pin; delete
 // that file to clear a forgotten one.
 // Names are 1-64 of A-Z a-z 0-9 _ -. Writes go to a temp file that is synced and renamed over the old one, so a crash
@@ -79,7 +80,7 @@ export function makeServer(o = {}) {
     const u = new URL(req.url, 'http://x'), seg = u.pathname.split('/').filter(Boolean);
     if (seg[0] !== 'api') return send(res, 404, { error: 'not found' });
     if (seg[1] === 'health' && seg.length === 2 && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, { ok: true, auth: !!pass, version: VERSION });
-    const pin = String(req.headers['x-ff-pin'] || '');
+    let pin = String(req.headers['x-ff-pin'] || ''); try { pin = decodeURIComponent(pin); } catch { /* a stray %: taken as it is */ }
     if (seg[1] === 'players' && seg.length === 4 && seg[3] === 'pin') {
       if (!authed(req)) return send(res, 401, { error: 'password needed' }, { 'WWW-Authenticate': 'Bearer' });
       if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' }, { Allow: 'POST' });

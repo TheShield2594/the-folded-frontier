@@ -1784,8 +1784,11 @@ test('the gap fold leaves a sketched bridge to be popped',async({page})=>{
   await boot(page);
   const r=await page.evaluate(async()=>{const g=await import('/src/game.js');g.newWorld(5,'l');const p=g.player,X=60,Y=g.H-20;
     for(let x=X-4;x<X+16;x++)for(let y=Y-6;y<Y+5;y++){g.setTile(x,y,y<Y&&(x<X||x>X+7)?g.T.STONE:g.T.AIR);}
-    p.x=X-.5;p.y=Y;const open=g.foldSpot(1);for(let x=X;x<=X+7;x++)g.setTile(x,Y-1,g.T.SKETCH);return {open,sketch:g.foldSpot(1)};});
-  expect(r.open).toEqual([68,expect.any(Number)]);expect(r.sketch).toBe(null);
+    p.x=X-.5;p.y=Y;const open=g.foldSpot(1);for(let x=X;x<=X+7;x++)g.setTile(x,Y-1,g.T.SKETCH);const sketch=g.foldSpot(1);
+    // building both banks up doesn't get round it, but one under solid ground is no bridge
+    for(let x=X-4;x<X+16;x++)if(x<X||x>X+7)g.setTile(x,Y,g.T.STONE);p.y=Y+1;const raised=g.foldSpot(1);
+    for(let x=X;x<=X+7;x++){g.setTile(x,Y-2,g.T.SKETCH);g.setTile(x,Y-1,g.T.STONE);}for(let x=X-4;x<X+16;x++)if(x<X||x>X+7)for(let y=Y+1;y<Y+4;y++)g.setTile(x,y,g.T.STONE);p.y=Y+4;return {open,sketch,raised,under:g.foldSpot(1)};});
+  expect(r.open).toEqual([68,expect.any(Number)]);expect([r.sketch,r.raised]).toEqual([null,null]);expect(r.under).toEqual([68,expect.any(Number)]);
 });
 
 test.describe('server saves',()=>{
@@ -1795,8 +1798,9 @@ test.describe('server saves',()=>{
   test.beforeEach(async()=>{down=false;data=await mkdtemp(path.join(os.tmpdir(),'ff-srv-'));srv=makeServer({data,password:'pw'});await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));port=srv.address().port;});
   test.afterEach(async()=>{await new Promise(ok=>{srv.close(ok);srv.closeAllConnections();});await rm(data,{recursive:true,force:true});});
   // the page's api/ calls go to the save server, as nginx passes them on; `down` plays a server that is away, `drop` loses one answer
-  let drop=false;
-  const wire=async page=>{await page.route('**/api/**',async route=>{if(down)return route.abort();const q=route.request(),u=new URL(q.url());
+  // `wait` holds calls back until it resolves, `cut` drops the nth upload from now before it arrives, `mute` loses the health checks
+  let drop=false,wait=null,cut=0,mute=false;
+  const wire=async page=>{await page.route('**/api/**',async route=>{await wait;const q=route.request();if(down||mute&&/health/.test(q.url())||q.method()==='PUT'&&cut&&!--cut)return route.abort();const u=new URL(q.url());
       const r=await fetch(`http://127.0.0.1:${port}${u.pathname}`,{method:q.method(),headers:Object.fromEntries(Object.entries(q.headers()).filter(([k])=>/^(authorization|x-ff-pin|if-|content-type)/.test(k))),body:q.postDataBuffer()||undefined});
       if(drop&&q.method()==='PUT'){drop=false;return route.abort();}await route.fulfill({status:r.status,headers:{'content-type':'application/json',...(r.headers.get('etag')?{etag:'W/'+r.headers.get('etag')}:{})},body:Buffer.from(await r.arrayBuffer())});});};
   // refused and lost calls are the browser's own console errors here, not the game's
@@ -1841,7 +1845,7 @@ test.describe('server saves',()=>{
     quiet(page);quiet(b);expect(b.errors).toEqual([]);await ctx.close();
   });
 
-  test('the server away: play goes on, and the next save catches up; an older save and a PIN',async({page})=>{
+  test('the server away: play goes on, and the next save catches up; an older save and a PIN',async({page})=>{test.setTimeout(240_000);
     await wire(page);await boot(page);await newSmallWorld(page);
     // a save from before worlds had ids
     await page.evaluate(async()=>{const g=await import('/src/game.js');await g.save();const d=await g.storedSave();delete d.uid;await g.storeSave(JSON.stringify(d));});const was=await savedWorld(page);
@@ -1852,13 +1856,23 @@ test.describe('server saves',()=>{
     await page.click('#srvClose');await page.click('#contBtn');await until(page,async()=>(await import('/src/game.js')).state==='play');
     down=true;expect(await setCoins(page,77)).toBe('offline');expect((await savedWorld(page)).p.coins).toBe(77);
     // a different world can't push this one out of the browser while it isn't on the server
-    await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
+    mute=true;await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
     await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===77;});
     down=false;expect(await setCoins(page,78)).toBe('ok');
     // signed out, a save is remembered as not sent; a failed sign-in under another name forgets nothing; signing in again sends it
     const rec=()=>page.evaluate(async()=>{const g=await import('/src/game.js');return JSON.parse(localStorage.getItem('folded-frontier-server')).w[g.last.uid];});
     await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvOff');await setCoins(page,79);const r=await rec();expect([r.dirty,!!r.rev]).toEqual([1,true]);
-    await page.fill('#srvName','bob');await page.fill('#srvPass','nope');await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');await setCoins(page,80);expect((await rec()).rev).toBe(r.rev);
-    await connect(page,'4321');await st(page);const r2=await rec();expect([r2.dirty,r2.rev!==r.rev,!!r2.clash]).toEqual([0,true,false]);quiet(page);
+
+    // (the server was away when the page opened, so it never said it has a password: the form asks anyway)
+    await page.fill('#srvName','bob');await page.fill('#srvPass','nope');mute=false;await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');await setCoins(page,80);expect((await rec()).rev).toBe(r.rev);
+    await connect(page,'4321');await st(page);const r2=await rec();expect([r2.dirty,r2.rev!==r.rev,!!r2.clash]).toEqual([0,true,false]);
+    // a save made while a sign-in that fails is still waiting is marked too
+    await page.click('#srvOff');let go;wait=new Promise(ok=>{go=ok;});await page.fill('#srvName','bob');await page.fill('#srvPass','nope');await page.click('#srvGo');await setCoins(page,81);go();wait=null;
+    await expect(page.locator('#srvMsg')).toContainText('password');expect((await rec()).dirty).toBe(1);await connect(page,'4321');await st(page);
+    // keeping this browser's world when its upload gets lost says so, and the next save sends it
+    const H={Authorization:'Bearer pw','X-FF-Pin':'4321'},url=`http://127.0.0.1:${port}/api/saves/ann`,w=(await (await fetch(url,{headers:H})).json())[0],d=await (await fetch(url+'/'+w.world,{headers:H})).json();
+    expect((await fetch(url+'/'+w.world,{method:'PUT',headers:{...H,'Content-Type':'application/json','If-Match':`"${w.rev}"`},body:JSON.stringify({...d,n:'other'})})).ok).toBe(true);
+    expect(await setCoins(page,82)).toBe('clash');cut=2;await page.click('#srvMine');await expect(page.locator('#srvMsg')).toContainText('could not be sent yet');const r3=await rec();expect([r3.dirty,!!r3.clash]).toEqual([1,false]);
+    expect(await setCoins(page,83)).toBe('ok');expect((await rec()).dirty).toBe(0);quiet(page);
   });
 });

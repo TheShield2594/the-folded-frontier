@@ -82,6 +82,14 @@ test('a name with a PIN answers only to it', async () => {
   assert.ok(!(await fs.readFile(path.join(data, 'saves', 'dot', '.pin'), 'utf8')).includes('pin-1234'));
 });
 
+test('a PIN is sent percent-encoded, which changes nothing for a plain one', async () => {
+  const at = (n, p) => call('/api/players/' + n + '/pin', { method: 'POST', headers: { 'X-FF-Pin': p } }).then(r => r.status);
+  assert.equal(await at('kim', '1 2-34'), 201); assert.equal(await at('kim', encodeURIComponent('1 2-34')), 200);
+  assert.equal(await at('pat', encodeURIComponent('12%34')), 201); assert.equal(await at('pat', encodeURIComponent('12%34')), 200); assert.equal(await at('pat', '12%34'), 403);
+  assert.equal(await at('ray', '50%'), 201); assert.equal(await at('ray', encodeURIComponent('50%')), 200);
+  assert.equal(await at('lou', encodeURIComponent('é 1')), 201); assert.equal(await at('lou', encodeURIComponent('é 1')), 200); assert.equal(await at('lou', 'e 1'), 403);
+});
+
 test('guessing a PIN is stopped after a few tries, but not for whoever has it', async () => {
   const pin = p => ({ headers: { 'X-FF-Pin': p } });
   assert.equal((await call('/api/players/eve/pin', { method: 'POST', ...pin('right') })).status, 201);
