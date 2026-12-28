@@ -2,6 +2,10 @@
 // They check that the game starts and its saves survive, not how it plays. Game state is read
 // through `import('/src/game.js')`, which on the dev server returns the live modules.
 import {test,expect} from '@playwright/test';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {makeServer} from '../server/save-server.mjs';
 
 const SEED='smoke-test';
 
@@ -23,10 +27,14 @@ test.afterEach(async({page})=>{
   expect(page.errors,'console errors').toEqual([]);
 });
 
+// Waits until an async check in the page comes true. page.waitForFunction doesn't: it takes the promise an async predicate returns
+// as a yes and goes on at once.
+const until=(page,f,arg)=>expect.poll(()=>page.evaluate(f,arg),{timeout:60_000}).toBeTruthy();
+
 async function boot(page){
   await page.goto('/');
   await expect(page.locator('#title')).toBeVisible();
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
+  await until(page,async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
 }
 
 async function newSmallWorld(page){
@@ -40,7 +48,7 @@ async function newSmallWorld(page){
   await expect(page.locator('#lookRows b[data-n="hairS"]')).toHaveText('Long');
   await page.click('#createBtn');
   await expect(page.locator('#title')).toBeHidden();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='play');
+  await until(page,async()=>(await import('/src/game.js')).state==='play');
 }
 
 // A summary of the world and player that should come back unchanged after a save and load. It is
@@ -74,7 +82,7 @@ function markWorld(page){
 async function pauseGame(page){
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause')).toBeVisible();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='paused');
+  await until(page,async()=>(await import('/src/game.js')).state==='paused');
   // pausing saves; wait for the write to finish, so a reload right after finds it
   await page.evaluate(async()=>{await (await import('/src/game.js')).saveIdle();});
 }
@@ -86,7 +94,7 @@ test('boots to the title screen with no console errors',async({page})=>{
   await expect(page.locator('#contBtn')).toBeHidden();
   // the frame loop is running: the title camera pans
   const x0=await page.evaluate(async()=>(await import('/src/game.js')).camT.x);
-  await page.waitForFunction(async x0=>(await import('/src/game.js')).camT.x!==x0,x0);
+  await until(page,async x0=>(await import('/src/game.js')).camT.x!==x0,x0);
 });
 
 test('portraits and the look preview are pictures of the human rig, with its expressions',async({page})=>{
@@ -137,7 +145,7 @@ test('the storybook intro reads its pages, turns them and can be skipped',async(
   await page.fill('#seedIn',SEED);
   await page.click('#sizeSeg button[data-s="s"]');
   await page.click('#createBtn');
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='intro');
+  await until(page,async()=>(await import('/src/game.js')).state==='intro');
   const pages=await page.evaluate(async()=>(await import('/src/game.js')).INTRO.length);
   expect(pages).toBeGreaterThanOrEqual(5);
   await expect(page.locator('#introNo')).toHaveText(`1 / ${pages}`);
@@ -150,7 +158,7 @@ test('the storybook intro reads its pages, turns them and can be skipped',async(
   expect(await page.evaluate(async()=>(await import('/src/game.js')).state)).toBe('intro');
   // Space on the focused Skip button skips (instead of turning the page), as Esc does
   await page.focus('#introSkip');await page.keyboard.press(' ');
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');return g.state==='play'||g.state==='talk';});
+  await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'||g.state==='talk';});
   await expect(page.locator('#intro')).toBeHidden();
 });
 
@@ -268,14 +276,14 @@ test('a region save that can\'t be read is kept as a backup, not overwritten',as
   await boot(page);
   await expect(page.locator('.toast',{hasText:'could not be loaded'})).toBeVisible();
   await page.reload();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).booted);
-  // the failed load is reported to the console on purpose
-  page.errors=page.errors.filter(e=>!e.includes('Could not load the save'));
+  await until(page,async()=>(await import('/src/game.js')).booted);
   const keys=await page.evaluate(()=>new Promise((ok,no)=>{const q=indexedDB.open('folded-frontier');q.onerror=no;q.onsuccess=()=>{const r=q.result.transaction('saves','readonly').objectStore('saves').getAllKeys();
     r.onsuccess=()=>{q.result.close();ok(r.result);};};}));
   const bk=keys.filter(k=>k.startsWith('folded-frontier-save-v1-backup-'));
   expect(bk.filter(k=>!k.includes(':r:')).length).toBe(1);
   expect(bk.filter(k=>k.includes(':r:')).length).toBeGreaterThan(3);
+  // the failed load is reported to the console on purpose; filtered last, since the message can arrive after the page has booted
+  page.errors=page.errors.filter(e=>!e.includes('Could not load the save'));
 });
 
 // New worlds are generated in a worker (src/genworker.js) with its own module hub (tools/vite-genhub.mjs), where every
@@ -301,7 +309,7 @@ test('the minimap modes cycle, and the full map zooms, pans and redraws only wha
   await boot(page);
   await page.click('#newBtn');await page.fill('#seedIn','4242');await page.click('#sizeSeg button[data-s="h"]');await page.click('#createBtn');
   await expect(page.locator('#title')).toBeHidden({timeout:60000});
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='play');
+  await until(page,async()=>(await import('/src/game.js')).state==='play');
   const mode=()=>page.evaluate(async()=>{const g=await import('/src/game.js');return {m:g.SET.mini,saved:JSON.parse(localStorage.getItem('folded-frontier-settings')).mini};});
   await expect(page.locator('#miniWrap')).toBeVisible();await expect(page.locator('#mapOv')).toBeHidden();
   await page.keyboard.press('n');
@@ -696,7 +704,8 @@ test('paper tricks: seams tear, torn holes stitch and creases fold, only with th
     const hp0=p.hp;p.x=rp[0]+.5;p.y=rp[1]+.3;p.vx=p.vy=0;p.inv_t=0;g.updateTricks(1/30);out.thrown=at(Math.floor(p.x),Math.floor(p.y))!==g.T.RIP&&p.hp===hp0;
     // the map marks explored spots: drawTrickMarks draws into a canvas only once the spot is explored
     const mc=document.createElement('canvas');mc.width=g.W*2;mc.height=g.H*2;const inked=()=>mc.getContext('2d').getImageData(0,0,mc.width,mc.height).data.some(v=>v>0);
-    for(const[x,y]of[[s[0],s[1]+1],[rp[0],rp[1]],[f[0],f[1]],[f[2],f[3]]])g.explored[g.idx(x,y)]=0;g.drawTrickMarks(mc.getContext('2d'),2);out.hiddenOnMap=!inked();g.explored[g.idx(s[0],s[1]+1)]=1;g.drawTrickMarks(mc.getContext('2d'),2);out.onMap=inked();
+    // (the cabin floor's seam is in sight from the start, so it is covered up here too)
+    for(const[x,y]of[[g.BIO.cellar[0],g.BIO.cellar[1]+1],[s[0],s[1]+1],[rp[0],rp[1]],[f[0],f[1]],[f[2],f[3]]])g.explored[g.idx(x,y)]=0;g.drawTrickMarks(mc.getContext('2d'),2);out.hiddenOnMap=!inked();g.explored[g.idx(s[0],s[1]+1)]=1;g.drawTrickMarks(mc.getContext('2d'),2);out.onMap=inked();
     // the guide hints at a trick the first time it is usable: carrying the tool near its spot
     g.SET.hints=true;g.setTut({s:99,seen:{peel:1,pop:1,flat:1}});g.addItem('ripper',1);p.x=s[0]-2+.5;p.y=s[1];for(let y=s[1]-6;y<=s[1]+6;y++)for(let x=s[0]-6;x<=s[0]+6;x++)g.explored[y*g.W+x]=1;g.updateGuide(1);out.hint=document.getElementById('gdT').textContent;g.SET.hints=false;
     g.addItem('needle',1);g.addItem('folder',1);
@@ -722,6 +731,172 @@ test('paper tricks: seams tear, torn holes stitch and creases fold, only with th
   expect(r.flags).toEqual([1,1]);
   expect(r.saved.seam[0][2]).toBe(1);
   expect(r.saved.rip[0][2]).toBe(1);
+});
+
+test('the First Page can be asked to rest: it listens, needs the pages that answer it, and the ending is saved',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player;
+    // a flat stage, no wandering foes, and helpers that step the fight and the talk without waiting for frames
+    window.__fight=()=>{for(const e of g.enemies)g.removeEnemy(e);g.enemies.length=0;const e=g.spawnEnemy('unfolded',p.x+3,p.y+.1);e.act=null;e.cd=0;e.askT=0;e.vy=0;p.hp=p.max=400;return e;};
+    window.__open=e=>{e.act=null;e.cd=0;e.askT=0;for(let i=0;i<90&&e.act!=='listen';i++){if(e.act)e.act=null;e.cd=0;e.x=p.x+3;p.inv_t=1;g.updateEnemies(1/30);}return e.act;};
+    window.__talk=()=>{const said=[];for(let i=0;i<60&&(g.dlgBusy()||g.state==='talk');i++){g.updateDlg(1/30);const n=document.getElementById('dlgName').textContent;if(g.state==='talk'&&said.at(-1)!==n)said.push(n);g.dlgNext(true);}return said;};});
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),out={};let e=__fight();
+    // without the word it never listens
+    out.noWord=__open(e);
+    g.lore.f.ember=1;out.opens=__open(e);
+    // nothing hurts it while it listens, and it goes back to the fight if nobody asks
+    const hp=e.hp;g.hurtEnemy(e,500,1);e.st={burn:3};e.burnT=0;e.burnDmg=1e6;g.updateEnemies(1/30);e.st=null;out.held=e.hp===hp&&e.act==='listen';for(let i=0;i<220&&e.act==='listen';i++)g.updateEnemies(1/30);out.gaveUp=e.act!=='listen';
+    // asked without the page that answers: no progress, the fight goes on
+    __open(e);out.near=g.askNear();out.took=g.askNow();out.again=g.askNow();__talk();out.noAnswer=[e.asks,e.act,e.asked||false];
+    // each answer moves the fight on a phase
+    g.lore.f.l4=1;__open(e);g.askNow();out.first=__talk();out.p1=[e.asks,e.phase,e.act];
+    for(const k of['king','crane','lev','folio'])g.lore.f[k]=1;__open(e);g.askNow();__talk();out.p2=[e.asks,e.phase];
+    g.lore.f.l5=1;g.player.partners.push('lumi');__open(e);g.askNow();out.last=__talk();out.rest=[e.asked,e.act,g.lore.end||null,!!g.quests.unfolded];
+    out.loot=g.pickups.length;for(let i=0;i<200&&!g.quests.unfolded;i++)g.updateEnemies(1/30);
+    out.done=!!g.quests.unfolded;out.boss=!!g.boss;out.dropped=g.pickups.some(k=>k.id==='foldblade');out.end=g.lore.end;
+    for(let i=0;i<120&&!g.isAwake();i++)g.updateAwaken(1/30);out.awake=g.isAwake();g.findLore('awake',true);out.page=g.loreRead('awake').includes('somebody to ask');g.clearDlg();
+    return out;});
+  expect(r.noWord).not.toBe('listen');expect(r.opens).toBe('listen');expect(r.held).toBe(true);expect(r.gaveUp).toBe(true);
+  expect([r.near,r.took,r.again]).toEqual([true,true,false]);expect(r.noAnswer).toEqual([0,null,false]);
+  expect(r.first).toEqual(['The First Page','You','The First Page']);expect(r.p1).toEqual([1,1,'phase']);expect(r.p2).toEqual([2,2]);
+  expect(r.last).toEqual(['The First Page','You','The First Page','Wren','Lumi','The First Page']);
+  // recorded once it has lain down, so a save in between can't keep an ending that didn't happen
+  expect(r.rest).toEqual([true,'defeat',null,false]);expect(r.end).toBe('asked');
+  expect([r.done,r.boss,r.dropped,r.awake,r.page]).toEqual([true,false,true,true,true]);
+  // the ending comes back with the save, and a fought ending keeps its own page
+  await pauseGame(page);await page.click('#quitBtn');
+  const s=await page.evaluate(async()=>{const g=await import('/src/game.js');const d=await g.storedSave();g.loadWorld(d);const asked=g.lore.end;g.lore.end=undefined;return {asked,fought:g.loreRead('awake').includes('the First Page let go')};});
+  expect(s).toEqual({asked:'asked',fought:true});
+});
+
+test('the King Slime\'s gel creeps over the meadow, slows you, and heals into flowers once the King is beaten',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,u=g.BIO.glue,out={};g.clearDlg();g.setState('paused');
+    const cells=()=>{const a=[];for(let i=0;i<g.N;i++)if(g.tiles[i]===g.T.GEL)a.push(i);return a;};window.__gel=cells;
+    const start=cells(),solid=()=>{const o={};for(let i=0;i<g.N;i++)if(g.SOLID[g.tiles[i]]||g.walls[i])o[i]=g.tiles[i]+','+g.walls[i];return JSON.stringify(o);},s0=solid();
+    out.start=start.length;out.town=Math.min(...start.map(i=>Math.abs(i%g.W-g.SPAWNX-6)));
+    // a placed wall in the meadow keeps its cell clear
+    const free=[];for(let x=u.c+u.r+1;x<=u.x1;x++){const y=g.groundY(x);if(y>0)free.push(g.idx(x,y));}const wi=free[0];if(wi)g.walls[wi]=2;
+    for(let k=0;k<8;k++)g.keeperDawn();out.full=cells().length;out.inside=cells().every(i=>i%g.W>=u.x0&&i%g.W<=u.x1);out.walled=!wi||g.tiles[wi]!==g.T.GEL;if(wi)g.walls[wi]=0;
+    out.town2=Math.min(...cells().map(i=>Math.abs(i%g.W-g.SPAWNX-6)));out.sameGround=solid()===s0;
+    // scraped up, it wells back at the next dawn
+    const one=cells()[0];g.breakTile(one%g.W,one/g.W|0);out.dug=g.tiles[one]!==g.T.GEL;g.keeperDawn();out.back=g.tiles[one]===g.T.GEL;
+    // wading is slow and hops are short
+    const gi=cells().find(i=>i%g.W===u.c)??cells()[0];const run=clean=>{p.x=gi%g.W+.5;p.y=gi/g.W|0;p.vx=p.vy=0;p.onGround=true;if(clean)g.setTile(gi%g.W,gi/g.W|0,g.T.AIR);g.updatePlayer(1/60);return p.inGel;};
+    out.stuck=run(false);out.freed=run(true);
+    // the card shows on first sight, and the King's defeat waits for you to come back
+    g.enemies.length=0;for(let i=0;i<4;i++)g.updateKeepers(.3);out.seen=u.seen;
+    p.x=g.SPAWNX;p.y=g.surf[g.SPAWNX]+1;g.quests.king=true;for(let i=0;i<20;i++)g.updateKeepers(.3);out.waits=[u.done,cells().length>0];
+    g.keeperDawn();out.after=cells().length;return out;});
+  expect(r.start).toBeGreaterThan(4);expect(r.full).toBeGreaterThan(r.start);expect(r.town).toBeGreaterThan(40);expect(r.town2).toBeGreaterThan(40);
+  expect([r.inside,r.walled,r.sameGround,r.dug,r.back,r.stuck,r.freed,r.seen]).toEqual([true,true,true,true,true,true,false,1]);
+  expect(r.waits).toEqual([1,true]);
+  // the wait survives a save; coming back heals the whole stretch and leaves flowers, for good
+  const h=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player;await g.save();g.loadWorld(await g.storedSave());const u=g.BIO.glue,out={kept:[u.done,__gel().length>0]};
+    p.x=u.c+.5;p.y=g.surf[u.c]+1;p.dead=false;for(let i=0;i<60;i++)g.updateKeepers(.3);out.done=u.done;out.left=__gel().length;out.calm=g.calmMeadow(u.c);
+    let f=0;for(let x=u.x0;x<=u.x1;x++)for(let y=g.surf[x]-8;y<g.surf[x]+13;y++)if([g.T.FLOWER,g.T.FLOWER2].includes(g.tiles[g.idx(x,y)]))f++;out.flowers=f;
+    await g.save();const d=JSON.parse(JSON.stringify(await g.storedSave()));g.loadWorld(d);out.again=[g.BIO.glue.done,__gel().length];
+    // an older save gets the gel on load, unless its King is already beaten
+    const old=await g.storedSave(),o2=typeof old==='string'?JSON.parse(old):old;delete o2.bio.glue;g.loadWorld(structuredClone(o2));out.oldKing=g.BIO.glue;delete o2.quests.king;g.loadWorld(structuredClone(o2));out.old=__gel().length;return out;});
+  expect(h.kept).toEqual([1,true]);expect([h.done,h.left,h.calm]).toEqual([2,0,true]);expect(h.flowers).toBeGreaterThan(5);expect(h.again).toEqual([2,0]);
+  expect(h.oldKing).toBe(null);expect(h.old).toBeGreaterThan(4);
+});
+
+test('the Crane\'s pines, the Leviathan\'s lake and the Folio\'s creases fail and heal',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,B=g.BIO,out={};g.clearDlg();g.setState('paused');g.enemies.length=0;
+    const n=window.__n=t=>{let c=0;for(let i=0;i<g.N;i++)if(g.tiles[i]===t)c++;return c;},{T}=g,count=()=>[n(T.FLATP),n(T.TIDE),n(T.BTEAR)];
+    out.start=count();const trunks=n(T.TRUNK);
+    // built over: a placed wall over the lake, and one where a pine would go, stay as they are
+    const tx=B.tide.c[0][0];for(let y=B.lake[2]+5;y<B.lake[2]+9;y++)g.walls[g.idx(tx,y)]=2;for(let y=B.lake[2]+1;y<B.lake[2]+9;y++)for(const x of[tx,tx+1])g.tiles[g.idx(x,y)]=T.AIR;
+    for(let k=0;k<9;k++)g.keeperDawn();out.full=count();out.lessTrunks=n(T.TRUNK)<=trunks;out.walled=[1,2,3,4,5,6,7,8].every(h=>g.tiles[g.idx(tx,B.lake[2]+h)]===T.AIR);for(let y=B.lake[2]+5;y<B.lake[2]+9;y++)g.walls[g.idx(tx,y)]=0;
+    // the ink stands: it doesn't flow away, and it lifts a swimmer
+    const c=B.tide.c[2],put=(x,y)=>{p.x=x;p.y=y;p.vx=p.vy=0;p.dead=false;p.inv_t=0;p.hp=p.max;p.st={};};put(c[0]+1,B.lake[2]+1.2);for(let i=0;i<20;i++)g.simLiquids();out.stands=n(T.TIDE)===out.full[1];
+    for(let i=0;i<12;i++)g.updatePlayer(1/60);out.lift=[p.inTide,p.vy>4];
+    const see=(x,y)=>{put(x,y);for(let i=0;i<6;i++)g.updateKeepers(.3);};
+    see(c[0]+1,B.lake[2]+2);out.seenTide=B.tide.seen;
+    // the pines: razor feathers come in gusts
+    const px=B.pine.t[0];see(px+.5,g.surf[px]+1);out.seenPine=B.pine.seen;g.projs.length=0;let feathers=0;for(let i=0;i<400;i++){g.updateKeepers(.1);feathers=Math.max(feathers,g.projs.filter(q=>q.kind==='feather'&&q.hostile).length);}out.feathers=feathers;g.projs.forEach(q=>q.t=1e9);
+    // a burning crease hurts whoever stands on it while it breathes
+    const[bx,by]=B.burn.t[0];see(bx+.5,by);out.seenBurn=B.burn.seen;let hot=0,cold=0;for(let i=0;i<60;i++){put(bx+.5,by);g.updateKeepers(.45);if(p.hp<p.max)hot++;else cold++;g.setWorldClock(g.worldClock+.1);}out.burns=[hot>0,cold>0];
+    // beaten: each waits for you to come back
+    put(g.SPAWNX,g.surf[g.SPAWNX]+1);g.quests.crane=g.quests.lev=g.quests.folio=true;for(let i=0;i<10;i++)g.updateKeepers(.3);out.waits=[B.pine.done,B.tide.done,B.burn.done];out.kept=count();return out;});
+  for(const k of[0,1,2]){expect(r.start[k]).toBeGreaterThan(0);expect(r.full[k]).toBeGreaterThan(r.start[k]);}
+  expect([r.lessTrunks,r.walled,r.stands]).toEqual([true,true,true]);expect(r.lift).toEqual([true,true]);expect([r.seenTide,r.seenPine,r.seenBurn]).toEqual([1,1,1]);
+  expect(r.feathers).toBeGreaterThan(0);expect(r.burns).toEqual([true,true]);expect(r.waits).toEqual([1,1,1]);expect(r.kept).toEqual(r.full);
+  const h=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,{T}=g,out={};await g.save();g.loadWorld(await g.storedSave());g.setState('paused');const B=g.BIO,flat=__n(T.FLATP),blooms=__n(T.CROP),tr=__n(T.TRUNK);
+    const visit=(x,y,k)=>{p.x=x;p.y=y;p.dead=false;for(let i=0;i<80&&!(B[k].done===2&&i>70);i++)g.updateKeepers(.3);};
+    visit(B.pine.t[0]+.5,g.surf[B.pine.t[0]]+1,'pine');visit(B.lake[0],B.lake[2]+1,'tide');visit(B.burn.t[0][0]+.5,B.burn.t[0][1],'burn');
+    out.done=[B.pine.done,B.tide.done,B.burn.done];out.left=[__n(T.FLATP),__n(T.TIDE),__n(T.BTEAR)];out.stood=__n(T.TRUNK)-tr>=flat*3;out.blooms=__n(T.CROP)>blooms;out.calm=[g.keeperCalm('snow'),g.keeperCalm('lake')];
+    await g.save();const s=await g.storedSave(),sv=typeof s==='string'?JSON.parse(s):s;
+    // older saves get the damage on load, unless that keeper is already beaten
+    for(const k of['pine','tide','burn'])delete sv.bio[k];g.loadWorld(structuredClone(sv));out.beaten=[g.BIO.pine,g.BIO.tide,g.BIO.burn];
+    for(const k of['crane','lev','folio'])delete sv.quests[k];g.loadWorld(structuredClone(sv));out.old=[__n(T.FLATP),__n(T.TIDE),__n(T.BTEAR)].map(v=>v>0);return out;});
+  expect(h).toEqual({done:[2,2,2],left:[0,0,0],stood:true,blooms:true,calm:[true,true],beaten:[null,null,null],old:[true,true,true]});
+});
+
+test('the first paper trick is at home: Lumi brings the Seam Ripper and it opens the cellar under the cabin',async({page})=>{
+  await boot(page);await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,B=g.BIO,out={},[x,y]=B.cellar;
+    g.clearDlg();out.sealed=g.tiles[g.idx(x,y)]===g.T.SEAM&&g.tiles[g.idx(x,y+1)]===g.T.SEAM;out.listed=B.trick.seam.some(s=>s[0]===x&&s[1]===y);
+    p.x=x+.5;p.y=y+2;g.trickAt(g.T.SEAM,x,y+1);out.noTool=g.tiles[g.idx(x,y)]===g.T.SEAM;
+    g.setNightsSeen(1);g.syncPartners();out.tool=g.countItem('ripper');g.trickAt(g.T.SEAM,x,y+1);await new Promise(r=>setTimeout(r,700));out.open=g.tiles[g.idx(x,y)]===g.T.AIR&&g.tiles[g.idx(x,y+1)]===g.T.AIR;
+    // the floor closes again under a plank, and both rooms still count as rooms
+    out.room=!!g.enclosure(x,y+3);out.chest=[...g.chests.values()].some(c=>c.some(s=>s&&s.id==='ironbar'));
+    out.homes=!!g.enclosure(x,y-3);return out;});
+  expect(r).toEqual({sealed:true,listed:true,noTool:true,tool:1,open:true,room:true,chest:true,homes:true});
+});
+
+test('paper tricks in the open: seams tear armor, a dash folds a gap shut and a parry stitches',async({page})=>{
+  await boot(page);await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,out={};g.clearDlg();p.hp=p.max=400;
+    const e=g.spawnEnemy('king',p.x+3,p.y);e.act=null;e.stun=99;e.cd=9;g.bossSeam(e);out.needsTool=!g.seamOn();
+    g.addItem('ripper',1);g.bossSeam(e);out.shows=g.seamOn()===e;p.x=e.x-30;out.far=g.seamNow();p.x=e.x-e.w/2-1;p.y=e.y;const at=p.inv.findIndex(s=>s&&s.id==='ripper'),tool=p.inv[at];p.inv[at]=null;out.stowed=g.seamNow();p.inv[at]=tool;const h=e.hp;out.rip=g.seamNow();out.hurt=e.hp<h;out.once=g.seamNow();
+    const hit=(rip)=>{e.ripT=rip?5:0;e.broke=rip?g.worldClock+5:0;const a=e.hp;g.hurtEnemy(e,40,1,0);return a-e.hp;};out.softer=hit(true)>hit(false);g.enemies.splice(0).forEach(q=>g.removeEnemy(q));g.setBoss(null);
+    // a parry pins the attacker only with the needle
+    const z=g.spawnEnemy('zombie',p.x+1,p.y);g.stitchFoe(z);out.noNeedle=!z.sewn;g.addItem('needle',1);g.stitchFoe(z);out.sewn=z.stun>=3;
+    // gaps: 3 to 11 columns fold, narrower and wider don't, and walls stop it
+    const Y=g.H-30,X=g.SPAWNX,put=(x,y,t)=>{g.tiles[y*g.W+x]=t;},gap=w=>{for(let x=X-5;x<X+30;x++)for(let y=Y-6;y<Y+6;y++)put(x,y,0);for(let x=X-4;x<=X;x++)put(x,Y-1,g.T.STONE);for(let x=X+1+w;x<X+w+6;x++)put(x,Y-1,g.T.STONE);p.x=X+.5;p.y=Y;};
+    out.gaps=[2,3,11,12].map(w=>{gap(w);const s=g.foldSpot(1);return s?s[0]-X:0;});gap(6);for(let y=Y-4;y<Y+4;y++)put(X+3,y,g.T.STONE);out.wall=g.foldSpot(1);
+    // nor does it hop a low wall to a higher ledge
+    gap(6);for(let x=X+7;x<X+12;x++){put(x,Y-1,0);put(x,Y+2,g.T.STONE);}out.up=!!g.foldSpot(1);for(let y=Y;y<Y+3;y++)put(X+4,y,g.T.STONE);out.lowWall=g.foldSpot(1);
+    gap(6);p.onGround=true;p.dashCD=0;out.noFolder=g.foldStep(1);g.addItem('folder',1);out.fold=g.foldStep(1)&&Math.floor(p.x)===X+7&&p.y===Y;p.onGround=true;out.rests=g.foldStep(-1);return out;});
+  expect(r).toEqual({needsTool:true,shows:true,far:false,stowed:false,rip:true,hurt:true,once:false,softer:true,noNeedle:true,sewn:true,gaps:[0,4,12,0],wall:null,up:true,lowWall:null,noFolder:false,fold:true,rests:false});
+});
+
+test('character arcs: partners fall out with you, wait, and are changed by the answer; so are the townsfolk',async({page})=>{
+  await boot(page);await newSmallWorld(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,out={};
+    g.clearDlg();g.setNightsSeen(1);for(const k of['king','crane','lev','folio'])g.quests[k]=true;g.syncPartners(true);for(const k of g.PORDER)g.pals.q[k]=2;for(const l of['l1','l2','l3','l4','l5'])g.lore.f[l]=2;
+    g.SET.tspd='instant';g.clearDlg();
+    // play every open conversation to its end, answering c when asked
+    const talk=c=>{let said=0;for(let i=0;i<60&&g.dlgBusy();i++){g.updateDlg(5);if(!g.talking())continue;said++;if(!document.getElementById('dlgAsk').hidden){out.asked=(out.asked||0)+1;g.dlgNext(true);out.stays=g.talking();g.dlgPick(c);if(g.talking()){const t=performance.now()+360;while(performance.now()<t);g.dlgPick(c);}}else g.dlgNext(true);}return said;};
+    const tick=()=>{g.enemies.splice(0).forEach(q=>g.removeEnemy(q));p.onGround=true;p.dead=false;g.updateArcs(5);};
+    const bed=[g.SPAWNX+.5,p.y],B=g.BIO,places={lumi:()=>{g.setWorldTime(23);p.x=bed[0];p.y=bed[1];},snip:()=>{g.setWorldTime(12);p.x=B.glue?B.glue.c:g.SPAWNX+60;p.y=g.surf[Math.floor(p.x)]+1;},smudge:()=>{p.x=B.lake[0]-B.lake[1]-3;p.y=B.lake[2]+2;},ember:()=>{p.x=g.SPAWNX;p.y=8;}};
+    out.arcs={};for(const[k,c]of[['lumi',0],['snip',1],['smudge',1],['ember',0]]){const o=[];g.setPartner(k);p.x=bed[0];p.y=bed[1];g.setWorldTime(12);tick();talk(0);o.push(g.arcStage(k));
+      places[k]();tick();talk(0);o.push(g.arcStage(k),g.palAway(k),p.partner!==k);g.setPartner(k);o.push(p.partner!==k,g.arcNear());
+      if(k==='lumi'){await g.save();out.saved=(await g.storedSave()).pals.a.lumi;}
+      g.arcNow();talk(c);o.push(g.arcStage(k),p.partner===k,g.arcPerk(k,c),g.arcPerk(k,1-c));g.pals.d[k]=-9;p.x=bed[0];p.y=bed[1];tick();talk(0);o.push(g.arcStage(k));out.arcs[k]=o.join();}
+    // Ember catches you once a day
+    p.hp=0;out.caught=[g.emberCatch(),p.hp>0,g.emberCatch()].join();
+    // townsfolk: they ask, then the answer, then what came of it
+    Object.assign(g.folk.q,{supper:2,regions:2,exhibit:2});g.BIO.seen={sky:1};out.town={};
+    for(const[k,c]of[['farmer',0],['scout',0],['curator',1]]){const n=g.makeNPC(k,p.x,p.y,null),o=[];o.push(g.arcTalk(n));talk(0);o.push(g.arcStage(k));if(k==='farmer'){o.push(g.arcTalk(n));g.addItem('moonink',6);}g.arcTalk(n);talk(c);o.push(g.arcStage(k),g.arcPerk(k,c));g.pals.d[k]=-9;g.arcTalk(n);talk(0);o.push(g.arcStage(k),g.arcTalk(n));out.town[k]=o.join();}
+    out.ink=g.countItem('moonink');await g.save();out.end=Object.values((await g.storedSave()).pals.a).join();return out;});
+  const arc='1,2,true,true,true,true,3,true,true,false,4';
+  expect(r.arcs).toEqual({lumi:arc,snip:arc,smudge:arc,ember:arc});expect(r.saved).toBe(2);expect(r.stays).toBe(true);expect(r.asked).toBe(7);expect(r.caught).toBe('true,true,false');
+  expect(r.town).toEqual({farmer:'true,1,false,3,true,4,false',scout:'true,1,3,true,4,false',curator:'true,1,3,true,4,false'});expect(r.ink).toBe(0);expect(r.end).toBe('4,4,4,4,4,4,4');
+});
+
+test('Lumi joins at the first dusk',async({page})=>{
+  await boot(page);
+  await newSmallWorld(page);
+  expect(await page.evaluate(async()=>{const g=await import('/src/game.js');const n=g.player.partners.length;g.setWorldTime(19.49);return n;})).toBe(0);
+  await until(page,async()=>(await import('/src/game.js')).player.partner==='lumi');
+  await expect(page.locator('#dlgName')).toHaveText('Lumi');
 });
 
 test('the held weapon and the raised shield are pieces of the player rig',async({page})=>{
@@ -766,10 +941,10 @@ test('save code round trip loads the same world',async({page})=>{
   await page.fill('#codeTxt',code);
   await page.click('#codeLoad');
   await expect(page.locator('#codeBox')).toBeHidden();
-  await page.waitForFunction(async()=>(await import('/src/game.js')).state==='play');
+  await until(page,async()=>(await import('/src/game.js')).state==='play');
   // loading a code saves the world to the browser straight away, before a frame runs, so that save
-  // matches the one the code was made from
-  expect(await savedWorld(page)).toEqual(saved);
+  // matches the one the code was made from (under an id of its own, so a server keeps it apart)
+  const again=await savedWorld(page);expect(again.uid).not.toBe(saved.uid);again.uid=saved.uid;expect(again).toEqual(saved);
   const after=await snapshot(page);
   for(const k of['seed','seedText','size','W','H','coins','inv','spawn','npcs'])expect(after[k],k).toEqual(before[k]);
 });
@@ -819,7 +994,7 @@ test('a save that storage refuses is reported instead of "Game saved."',async({p
 
 test('?perf shows the performance overlay with world and save numbers',async({page})=>{
   await page.goto('/?perf');
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
+  await until(page,async()=>{const g=await import('/src/game.js');return g.state==='title'&&g.booted;});
   await expect(page.locator('#perf')).toBeVisible();
   await newSmallWorld(page);
   await pauseGame(page);
@@ -991,7 +1166,7 @@ test('the Hero page and the grid and detail views of the tab pages',async({page}
     return out;
   });
   // the hero's picture is drawn once the rig's skin is re-baked with the new helmet
-  await page.waitForFunction(async()=>{const g=await import('/src/game.js');if(g.player.sheetDirty)return false;g.setInvDirty(true);g.refreshUI();
+  await until(page,async()=>{const g=await import('/src/game.js');if(g.player.sheetDirty)return false;g.setInvDirty(true);g.refreshUI();
     const c=document.getElementById('heroPic'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;});
   await shot('hero');
   expect(s.hero).toEqual([true,true,true,3,3]);
@@ -1404,7 +1579,7 @@ test('gamepad: menus, interact, quick heal and block',async({page})=>{
     const x=Math.floor(p.x)+2,y=Math.floor(p.y);for(const k of[0,1])g.setTile(x,y+k,g.T.PEEL);return x;});
   r=await pad([{down:[1],hold:1,ev:'import("/src/game.js").then(g=>[g.pad.blk,g.pad.noBlk])'}]);
   expect(r.out[0]).toEqual([false,true]);
-  await page.waitForFunction(async x=>{const g=await import('/src/game.js'),p=g.player;return g.tileAt(x,Math.floor(p.y))!==g.T.PEEL;},px);
+  await until(page,async x=>{const g=await import('/src/game.js'),p=g.player;return g.tileAt(x,Math.floor(p.y))!==g.T.PEEL;},px);
   // B held with nothing in reach blocks: out on open ground away from the cabin (the button is still held from above: release it first)
   await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,x=Math.floor(g.W*.85);let y=g.H-2;while(y>1&&!(g.tileAt(x,y-1)&&!g.tileAt(x,y)&&!g.tileAt(x,y+1)))y--;
     for(let dy=-1;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(g.tileAt(x+dx,y+dy)===g.T.DOOR||g.tileAt(x+dx,y+dy)===g.T.CHEST)g.setTile(x+dx,y+dy,0);p.x=x+.5;p.y=y;p.vx=p.vy=0;g.pad.aimT=0;});
@@ -1525,7 +1700,7 @@ test('gamepad: partners on the d-pad and Mount on L3, and older saved layouts mo
     [{jump:12,interact:1,dash:2,inv:3,pl:4,pr:5,hook:6,use:7,map:8,ability:10,partner:11,mount:-1},[15,14,10],{jump:12,heal:-1,flat:13}]]){
     await page.evaluate(pad=>sessionStorage.setItem('__pad',JSON.stringify(pad)),pad);
     await page.reload();
-    await page.waitForFunction(async()=>(await import('/src/game.js')).state==='title');
+    await until(page,async()=>(await import('/src/game.js')).state==='title');
     r=await page.evaluate(async()=>{const g=await import('/src/game.js');return [g.SET.pad.ability,g.SET.pad.partner,g.SET.pad.mount,g.SET.padV,g.SET.pad];});
     expect(r.slice(0,4)).toEqual([...want,2]);
     if(more)for(const k in more)expect(r[4][k]).toBe(more[k]);
@@ -1558,4 +1733,146 @@ test('animation viewer: loads rigs and clips, edits keys, and reads clip text ba
   expect(r.close).toBe(.5);
   expect(r.applied).toBe(.25);
   expect(r.reverted).toBe(true);
+});
+
+test('difficulty: picked with the world, changed from the pause menu, kept in the save, and felt',async({page})=>{
+  await boot(page);await page.click('#newBtn');await page.fill('#seedIn',SEED);await page.click('#sizeSeg button[data-s="s"]');
+  await page.click('#diffSeg button[data-d="hard"]');await expect(page.locator('#diffNote')).toContainText('harder');
+  await page.click('#createBtn');await until(page,async()=>(await import('/src/game.js')).state==='play');
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),p=g.player,o={start:g.diff};
+    p.armor=[null,null,null];p.acc=[null,null,null];p.badgesOn=[];
+    for(const k of['easy','normal','hard']){g.setDiff(k);p.hp=p.max=1000;p.inv_t=0;p.dashI=0;p.dead=false;g.hurtPlayer(50,p.x+1);const hit=1000-p.hp;const e=g.spawnEnemy('zombie',p.x+30,p.y+5),hp=e.max;g.removeEnemy(e);g.setEnemies(g.enemies.filter(x=>x!==e));
+      p.hp=1;p.coins=100;p.inv_t=0;g.hurtPlayer(500,p.x+1);const coins=p.coins;p.dead=false;p.hp=p.max;o[k]=[hit,hp,coins];}
+    o.base=g.EN.zombie.hp;g.setDiff('hard');document.getElementById('dead').hidden=true;g.setState('play');g.pause(true);return o;});
+  expect(r.start).toBe('hard');expect(r.normal).toEqual([50,r.base,75]);expect(r.easy).toEqual([30,Math.round(r.base*.75),100]);expect(r.hard).toEqual([70,Math.round(r.base*1.3),50]);
+  await expect(page.locator('#diff2Seg button.on')).toHaveText('Hard');
+  await page.click('#diff2Seg button[data-d="easy"]');expect((await savedWorld(page)).diff).toBe('easy');
+  // an older save has none, and loads as normal
+  expect(await page.evaluate(async()=>{const g=await import('/src/game.js'),d=await g.storedSave();g.loadWorld(d);const a=g.diff;delete d.diff;g.loadWorld(await(async()=>{const e=await g.storedSave();delete e.diff;return e;})());return [a,g.diff];})).toEqual(['easy','normal']);
+});
+
+test('the candles call the Ink Moon once the four keepers have fallen',async({page})=>{
+  await boot(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),o={};g.newWorld(5,'s');const[sx,sy]=g.BIO.shrine,p=g.player;p.x=sx;p.y=sy+2;g.setInkMoon(false);g.setWorldTime(12);
+    let n=0;for(let x=sx-9;x<=sx+9;x++)if(g.tileAt(x,sy)===g.T.PEDESTAL){g.setTile(x,sy+1,g.T.CANDLE);n++;}o.lit=[n,g.candlesLit()];
+    g.checkRitual();o.early=!!g.BIO.call;g.setQuests({king:1,crane:1,lev:1,folio:1});
+    g.checkRitual();o.day=[g.BIO.call,g.inkMoon,!!g.boss];
+    let cx=0;for(let x=sx-9;x<=sx+9&&!cx;x++)if(g.tileAt(x,sy+1)===g.T.CANDLE)cx=x;g.setTile(cx,sy+1,g.T.AIR);const five=g.candlesLit();p.x=sx+60;g.checkRitual();p.x=sx;o.out=[five<5,g.BIO.call];g.setTile(cx,sy+1,g.T.CANDLE);
+    g.setWorldTime(22);g.checkRitual();o.night=[g.BIO.call,g.inkMoon,!!g.boss];g.checkRitual();o.boss=g.boss&&g.boss.type;
+    // called by day: the moon rises at the next dusk by itself (too early in the world for a natural one)
+    for(const e of g.enemies)g.removeEnemy(e);g.setEnemies([]);g.setBoss(null);g.setInkMoon(false);g.setNightsSeen(0);g.BIO.call=0;g.setWorldTime(19.49);g.checkRitual();o.eve=[g.BIO.call,g.inkMoon];p.hp=p.max=1e6;g.startPlay();return o;});
+  expect(r.lit[1]).toBeGreaterThanOrEqual(5);expect(r.early).toBe(false);expect(r.day).toEqual([1,false,false]);
+  expect(r.night).toEqual([1,true,false]);expect(r.boss).toBe('unfolded');if(r.out[0])expect(r.out[1]).toBe(0);
+  expect(r.eve).toEqual([1,false]);await until(page,async()=>(await import('/src/game.js')).inkMoon);
+});
+
+test('music: a track per boss, dungeon and layer; and each dungeon boss has its Journal page',async({page})=>{
+  await boot(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js'),o={bad:[]};g.newWorld(5,'l');g.setState('play');
+    for(const k in g.MUS){const M=g.MUS[k];if(M.mel.length!==64||!/^[0-9a-f.-]+$/.test(M.mel)||M.ch.length!==8||M.bp.length!==8||M.dr.length!==8)o.bad.push(k);}
+    o.noBoss=Object.keys(g.EN).filter(k=>g.EN[k].boss&&!g.MUS['b_'+k]);o.noLay=Object.values(g.DUNGEONS).map(d=>d.lay).concat('sky','deep').filter(l=>!g.MUS[l]);
+    o.same=new Set(Object.values(g.MUS).map(M=>M.mel+M.sc)).size===Object.keys(g.MUS).length;
+    // the music follows the layer after a moment, and a boss over everything
+    const p=g.player,at=(x,y,t)=>{p.x=x;p.y=y;g.setWorldClock(g.worldClock+t);return g.pickMusic();};const b=g.BIO.dun.clock;o.seq=[at(p.x,p.y,0),at(p.x,p.y,2)];const hx=p.x,hy=p.y;
+    o.tower=[at(b.x+11,b.y+12,0),at(b.x+11,b.y+12,2)];o.home=[at(hx,hy,0),at(hx,hy,2)];
+    const e=g.spawnEnemy('mainspring',hx,hy+4);o.boss=g.pickMusic();g.removeEnemy(e);g.setEnemies([]);g.setBoss(null);
+    g.setQuests({scrap:1,clock:1,arch:1,obs:1,temple:1});g.syncLore();o.pages=Object.keys(g.lore.f).filter(k=>k.startsWith('d_')).length;o.html=g.loreHTML().includes('The dungeons · 5 / 5');g.setState('title');return o;});
+  expect(r).toMatchObject({bad:[],noBoss:[],noLay:[],same:true,tower:[r.seq[1],'tower'],boss:'b_mainspring',pages:5,html:true});expect(r.home[1]).toBe(r.seq[1]);
+});
+
+test('the gap fold leaves a sketched bridge to be popped',async({page})=>{
+  await boot(page);
+  const r=await page.evaluate(async()=>{const g=await import('/src/game.js');g.newWorld(5,'l');const p=g.player,X=60,Y=g.H-20;
+    for(let x=X-4;x<X+16;x++)for(let y=Y-6;y<Y+5;y++){g.setTile(x,y,y<Y&&(x<X||x>X+7)?g.T.STONE:g.T.AIR);}
+    p.x=X-.5;p.y=Y;const open=g.foldSpot(1);for(let x=X;x<=X+7;x++)g.setTile(x,Y-1,g.T.SKETCH);const sketch=g.foldSpot(1);
+    // building both banks up doesn't get round it, but one under solid ground is no bridge
+    for(let x=X-4;x<X+16;x++)if(x<X||x>X+7)g.setTile(x,Y,g.T.STONE);p.y=Y+1;const raised=g.foldSpot(1);
+    for(let x=X;x<=X+7;x++){g.setTile(x,Y-2,g.T.SKETCH);g.setTile(x,Y-1,g.T.STONE);}for(let x=X-4;x<X+16;x++)if(x<X||x>X+7)for(let y=Y+1;y<Y+4;y++)g.setTile(x,y,g.T.STONE);p.y=Y+4;return {open,sketch,raised,under:g.foldSpot(1)};});
+  expect(r.open).toEqual([68,expect.any(Number)]);expect([r.sketch,r.raised]).toEqual([null,null]);expect(r.under).toEqual([68,expect.any(Number)]);
+});
+
+test.describe('server saves',()=>{
+  // pages drawing in software WebGL: keep them small
+  test.use({viewport:{width:640,height:420}});
+  let srv,data,port,down;
+  test.beforeEach(async()=>{down=false;data=await mkdtemp(path.join(os.tmpdir(),'ff-srv-'));srv=makeServer({data,password:'pw'});await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));port=srv.address().port;});
+  test.afterEach(async()=>{await new Promise(ok=>{srv.close(ok);srv.closeAllConnections();});await rm(data,{recursive:true,force:true});});
+  // the page's api/ calls go to the save server, as nginx passes them on; `down` plays a server that is away, `drop` loses one answer
+  // `wait` holds calls back until it resolves, `cut` drops the nth upload from now before it arrives, `mute` loses the health checks
+  let drop=false,wait=null,cut=0,mute=false;
+  const wire=async page=>{await page.route('**/api/**',async route=>{await wait;const q=route.request();if(down||mute&&/health/.test(q.url())||q.method()==='PUT'&&cut&&!--cut)return route.abort();const u=new URL(q.url());
+      const r=await fetch(`http://127.0.0.1:${port}${u.pathname}`,{method:q.method(),headers:Object.fromEntries(Object.entries(q.headers()).filter(([k])=>/^(authorization|x-ff-pin|if-|content-type)/.test(k))),body:q.postDataBuffer()||undefined});
+      if(drop&&q.method()==='PUT'){drop=false;return route.abort();}await route.fulfill({status:r.status,headers:{'content-type':'application/json',...(r.headers.get('etag')?{etag:'W/'+r.headers.get('etag')}:{})},body:Buffer.from(await r.arrayBuffer())});});};
+  // refused and lost calls are the browser's own console errors here, not the game's
+  const quiet=page=>{page.errors=page.errors.filter(e=>!/Failed to load resource/.test(e));};
+  const connect=async(page,pin='')=>{await page.fill('#srvName','ann');await page.fill('#srvPass','pw');await page.fill('#srvPin',pin);await page.click('#srvGo');await expect(page.locator('#srvIn')).toBeVisible();await expect(page.locator('#srvMsg')).not.toHaveText('One moment…');};
+  const st=page=>until(page,async()=>{const g=await import('/src/game.js');await g.srvSend();return g.srvS.st==='ok';});
+  const files=async()=>(await (await fetch(`http://127.0.0.1:${port}/api/saves/ann`,{headers:{Authorization:'Bearer pw'}})).json());
+  // two games drawing at once starve each other in software WebGL (a page load took over two minutes on CI), so only the one in use draws
+  const holdable=page=>page.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window);window.__hold=false;
+    window.requestAnimationFrame=f=>{const go=()=>window.__hold?setTimeout(go,50):raf(f);return go();};});
+  const only=async(on,off)=>{await off.evaluate(()=>{window.__hold=true;});await on.evaluate(()=>{window.__hold=false;});};
+  const setCoins=(page,n)=>page.evaluate(async n=>{const g=await import('/src/game.js');g.player.coins=n;await g.save();await g.srvSend();return g.srvS.st;},n);
+
+  test('without a server nothing shows',async({page})=>{await boot(page);await page.evaluate(async()=>(await import('/src/game.js')).srvBoot());await expect(page.locator('#srvBtn')).toBeHidden();});
+
+  test('a world goes to the server, comes back on another device, and a clash keeps both',async({page,browser})=>{test.setTimeout(240_000);
+    await wire(page);await holdable(page);await boot(page);await newSmallWorld(page);await page.evaluate(async()=>(await import('/src/game.js')).pause(true));
+    await page.click('#srv2Btn');await page.fill('#srvName','ann');await page.fill('#srvPass','nope');await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');quiet(page);
+    await connect(page);await st(page);let l=await files();expect(l.length).toBe(1);expect(l[0].world).toMatch(/^smoke-test-s-[a-z0-9]{6}$/);
+    expect(JSON.parse(await readFile(path.join(data,'saves','ann',l[0].world+'.json'),'utf8')).code).toMatch(/^FF1:/);
+    await expect(page.locator('.srvRow')).toContainText('in this browser');await page.click('#srvClose');
+    expect(await setCoins(page,111)).toBe('ok');
+    // an answer lost on the way back is recognised as our own upload, not a clash
+    drop=true;expect(await setCoins(page,112)).toBe('offline');expect(await setCoins(page,113)).toBe('ok');quiet(page);
+    // another device: sign in, load it, play on
+    const ctx=await browser.newContext({viewport:{width:640,height:420}}),b=await ctx.newPage();b.errors=[];b.on('pageerror',e=>b.errors.push(String(e)));b.on('console',m=>{const u=m.location().url||'';if(m.type()==='error'&&!/^https?:\/\/fonts\./.test(u)&&!/favicon\.ico$/.test(u))b.errors.push(m.text());});await b.addInitScript(()=>localStorage.setItem('folded-frontier-settings',JSON.stringify({snd:false,intro:false,hints:false})));
+    await wire(b);await holdable(b);await only(b,page);await b.goto(page.url());await expect(b.locator('#srvBtn')).toBeVisible();await until(b,async()=>(await import('/src/game.js')).booted);await b.click('#srvBtn');await connect(b);
+    await b.click('.srvRow button');await until(b,async()=>(await import('/src/game.js')).state==='play');
+    expect(await b.evaluate(async()=>{const g=await import('/src/game.js');return [g.player.coins,g.seedText];})).toEqual([113,SEED]);expect(await setCoins(b,200)).toBe('ok');
+    // the first one, reopened, continues from the newer copy
+    await only(page,b);await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
+    await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===200;});await st(page);
+    // both play on: the second write is caught, and nothing is lost
+    await only(b,page);expect(await setCoins(b,300)).toBe('clash');await b.evaluate(async()=>(await import('/src/game.js')).pause(true));await expect(b.locator('#srvLine')).toContainText('somewhere else');
+    await b.click('#srv2Btn');await expect(b.locator('#srvConf')).toBeVisible();await b.click('#srvMine');await expect(b.locator('#srvMsg')).toContainText('Kept');await expect(b.locator('#srvConf')).toBeHidden();
+    l=await files();expect(l.length).toBe(2);await expect(b.locator('.srvRow')).toHaveCount(2);
+    // removing takes a second press
+    const rm=b.locator('.srvRow button',{hasText:'Remove'});await rm.click();expect((await files()).length).toBe(2);await b.locator('.srvRow button',{hasText:'Sure?'}).click();await expect(b.locator('.srvRow')).toHaveCount(1);
+    // the first device now takes the server's
+    await only(page,b);expect(await setCoins(page,250)).toBe('clash');await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvTheirs');
+    await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===300;});expect((await files()).length).toBe(2);
+    quiet(page);quiet(b);expect(b.errors).toEqual([]);await ctx.close();
+  });
+
+  test('the server away: play goes on, and the next save catches up; an older save and a PIN',async({page})=>{test.setTimeout(240_000);
+    await wire(page);await boot(page);await newSmallWorld(page);
+    // a save from before worlds had ids
+    await page.evaluate(async()=>{const g=await import('/src/game.js');await g.save();const d=await g.storedSave();delete d.uid;await g.storeSave(JSON.stringify(d));});const was=await savedWorld(page);
+    await page.reload();await expect(page.locator('#srvBtn')).toBeVisible();await until(page,async()=>(await import('/src/game.js')).booted);await page.click('#srvBtn');await connect(page,'4321');await st(page);
+    // giving it an id changes nothing else, though the title screen has moved the live world on
+    const now=await savedWorld(page);expect(now.uid).toMatch(/^smoke-test-s-/);expect([now.p.x,now.p.y,now.time]).toEqual([was.p.x,was.p.y,was.time]);
+    let l=await files();expect(l.error).toBe('wrong PIN');
+    await page.click('#srvClose');await page.click('#contBtn');await until(page,async()=>(await import('/src/game.js')).state==='play');
+    down=true;expect(await setCoins(page,77)).toBe('offline');expect((await savedWorld(page)).p.coins).toBe(77);
+    // a different world can't push this one out of the browser while it isn't on the server
+    mute=true;await page.reload();await until(page,async()=>{const g=await import('/src/game.js');if(!g.booted)return false;await g.srvBoot();return true;});
+    await page.click('#contBtn');await until(page,async()=>{const g=await import('/src/game.js');return g.state==='play'&&g.player.coins===77;});
+    down=false;expect(await setCoins(page,78)).toBe('ok');
+    // signed out, a save is remembered as not sent; a failed sign-in under another name forgets nothing; signing in again sends it
+    const rec=()=>page.evaluate(async()=>{const g=await import('/src/game.js');return JSON.parse(localStorage.getItem('folded-frontier-server')).w[g.last.uid];});
+    await page.evaluate(async()=>(await import('/src/game.js')).pause(true));await page.click('#srv2Btn');await page.click('#srvOff');await setCoins(page,79);const r=await rec();expect([r.dirty,!!r.rev]).toEqual([1,true]);
+
+    // (the server was away when the page opened, so it never said it has a password: the form asks anyway)
+    await page.fill('#srvName','bob');await page.fill('#srvPass','nope');mute=false;await page.click('#srvGo');await expect(page.locator('#srvMsg')).toContainText('password');await setCoins(page,80);expect((await rec()).rev).toBe(r.rev);
+    await connect(page,'4321');await st(page);const r2=await rec();expect([r2.dirty,r2.rev!==r.rev,!!r2.clash]).toEqual([0,true,false]);
+    // a save made while a sign-in that fails is still waiting is marked too
+    await page.click('#srvOff');let go;wait=new Promise(ok=>{go=ok;});await page.fill('#srvName','bob');await page.fill('#srvPass','nope');await page.click('#srvGo');await setCoins(page,81);go();wait=null;
+    await expect(page.locator('#srvMsg')).toContainText('password');expect((await rec()).dirty).toBe(1);await connect(page,'4321');await st(page);
+    // keeping this browser's world when its upload gets lost says so, and the next save sends it
+    const H={Authorization:'Bearer pw','X-FF-Pin':'4321'},url=`http://127.0.0.1:${port}/api/saves/ann`,w=(await (await fetch(url,{headers:H})).json())[0],d=await (await fetch(url+'/'+w.world,{headers:H})).json();
+    expect((await fetch(url+'/'+w.world,{method:'PUT',headers:{...H,'Content-Type':'application/json','If-Match':`"${w.rev}"`},body:JSON.stringify({...d,n:'other'})})).ok).toBe(true);
+    expect(await setCoins(page,82)).toBe('clash');cut=2;await page.click('#srvMine');await expect(page.locator('#srvMsg')).toContainText('could not be sent yet');const r3=await rec();expect([r3.dirty,!!r3.clash]).toEqual([1,false]);
+    expect(await setCoins(page,83)).toBe('ok');expect((await rec()).dirty).toBe(0);quiet(page);
+  });
 });

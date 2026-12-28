@@ -2,7 +2,7 @@
 import {
   reduceMotion,
   BIO,biomeAt,boss,burst,chapterCard,H,idx,makeNoise,mulberry32,player,playerSpeaker,popUp,quests,rebuildAll,
-  say,seed,SFX,shake,SOLID,SPAWNX,stat,surf,T,tiles,toast,W,walls,
+  lore,say,seed,SFX,shake,SOLID,SPAWNX,stat,surf,T,tiles,toast,W,walls,
 } from './game.js';
 
 // ================= awakening =================
@@ -37,6 +37,7 @@ export function awakenWorld(){if(isAwake()||!BIO.uw)return;const rng=mulberry32(
 let awT=3;
 export function updateAwaken(dt){if(!quests.unfolded||isAwake()||boss||player.dead){awT=3;return;}if((awT-=dt)>0)return;
   awakenWorld();stat('awakened');SFX.boom();shake(.8);burst(player.x,player.y+1,['#f4f0e6','#e9dcc0','#b06ad0','#fbf8f0'],70,10,{grav:0,life:1.4,bright:1});
-  chapterCard(null,'The World Awakens','Every page remembers how to fold','Epilogue');if(!reduceMotion())popUp();
+  const asked=lore.end==='asked';chapterCard(null,'The World Awakens',asked?'It was asked, and it said yes':'Every page remembers how to fold','Epilogue');if(!reduceMotion())popUp();
   toast('Creases split the land, Foilite glints in the deep, and the monsters grow bolder.','gold');
-  say(playerSpeaker(),['{surprised}The ground is *humming*... like every page just ~unfolded~ at once.','{neutral}The First Page let go. The land has creased where one place folded into another.','{happy}Nobody is holding the pages shut anymore. The world is *folding itself*.','{happy}And something new glints down deep. Time for a *sharper pickaxe.*'],{wait:3});}
+  if(asked)say(playerSpeaker(),['{surprised}The ground is *humming*... like someone breathing in their ~sleep~.','{happy}It is resting. And nothing fell down. The land is *folding itself*.','{neutral}The four who held the seams, the Folders, Wren... they can all let go a little now.','{happy}And something new glints down deep. Time for a *sharper pickaxe.*'],{wait:3});
+  else say(playerSpeaker(),['{surprised}The ground is *humming*... like every page just ~unfolded~ at once.','{neutral}The First Page let go. The land has creased where one place folded into another.','{happy}Nobody is holding the pages shut anymore. The world is *folding itself*.','{happy}And something new glints down deep. Time for a *sharper pickaxe.*'],{wait:3});}

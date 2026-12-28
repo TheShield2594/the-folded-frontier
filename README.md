@@ -6,7 +6,7 @@ A papercraft sandbox adventure: Paper Mario's storybook look with Terraria's dig
 
 **Test build:** https://theshield2594.github.io/the-folded-frontier/
 
-> The GitHub Pages build is for testing only. Saves are kept in your browser, so clearing this site's data (cookies and site data in your browser settings) deletes your world. Use **Save code** in the pause menu to copy a backup of your world. A self-hosted version with server-side saves is planned (see [#7](https://github.com/TheShield2594/the-folded-frontier/issues/7)).
+> The GitHub Pages build is for testing only. Saves are kept in your browser, so clearing this site's data (cookies and site data in your browser settings) deletes your world. Use **Save code** in the pause menu to copy a backup of your world. The self-hosted image below keeps saves on your own server.
 
 To run locally you need [Node.js](https://nodejs.org/) 20.19+ or 22.12+:
 
@@ -24,7 +24,7 @@ docker compose up -d   # docker-compose.yml: pulls the image, serves it on port 
 # or: docker run -p 8080:80 -v ff-saves:/data -e FF_PASSWORD=secret ghcr.io/theshield2594/the-folded-frontier:latest
 ```
 
-The image serves the game with nginx and runs a small save server behind it on `/api/`, storing saves as files in the `/data` volume (`saves/<player>/<world>.json`; back that volume up). Set `FF_PASSWORD` to keep strangers out, and `FF_PORT_HOST` to change the port. The game itself still saves in the browser until it is wired to the save server ([#57](https://github.com/TheShield2594/the-folded-frontier/issues/57)). Serve it over HTTPS (or on localhost): save codes need a secure context.
+The image serves the game with nginx and runs a small save server behind it on `/api/`, storing saves as files in the `/data` volume (`saves/<player>/<world>.json`; back that volume up). Set `FF_PASSWORD` to keep strangers out, and `FF_PORT_HOST` to change the port. In the game, open **Server worlds** on the title screen and sign in with a name (and the password): your world is then kept on the server as well as in the browser, can be carried on from another device, and is sent later if the server was away. A PIN is optional and keeps others who know the password out of that name; to clear a forgotten one, delete `saves/<player>/.pin` from the volume. If the same world was played in two places, the game asks which to go on with and keeps both. Serve it over HTTPS (or on localhost): save codes need a secure context.
 
 `npm test` runs the Playwright smoke tests (boot, new world, saving and loading, save codes). Install the browser once with `npx playwright install chromium`.
 
@@ -53,4 +53,4 @@ The image serves the game with nginx and runs a small save server behind it on `
 - Ambient sound for each biome (wind, lapping ink, birds and crickets, cave drips, underworld embers) that fades with biome, depth and time of day, with its own volume slider
 - Paper mechanics: peelable walls, pop-out sketched bridges, flattening, rebuildable camps with fast travel, ruins with secret rooms, treasure maps
 - A Bestiary (Backpack → Bestiary) that fills in as you defeat enemies, with each one's biome, kill count and the drops you've seen
-- Autosave to the browser, plus **save codes** to move a world between browsers or share it with friends
+- Autosave to the browser (and to your own server when self-hosted), plus **save codes** to move a world between browsers or share it with friends

@@ -110,12 +110,14 @@ export function buildChunk(cx,cy){markFg(cx);ensureLit(cx*CS-1,cx*CS+CS);const P
       continue;}
     const w=walls[i];if(w){quad([x,y,-.5,x+1,y,-.5,x+1,y+1,-.5,x,y+1,-.5],cellUV(WALLCELL[w]),c4(),.52);}
     if(t===T.AIR)continue;
-    if(TP[t].liq){const top=tileAt(x,y+1)!==t;const lava=t===T.LAVA;lquad([x,y,.42,x+1,y,.42,x+1,y+1,.42,x,y+1,.42],cellUV(lava?(top?C.lavaT:C.lavaF):(top?C.inkT:C.inkF)),c4(),lava?2:1);continue;}
-    let cell=TP[t].cell,z=0;if(t===T.SKETCH)cell=meta[i]===2?C.sketchS:C.sketchB;if(t===T.SIGN)cell=meta[i]?C.sign1:C.sign0;if(t===T.CRANK)cell=C.crank[meta[i]&1];if(t===T.MURAL){cell=C.murals[meta[i]&3];z=-.45;}if(t===T.CREASE)z=-.45;if(t===T.CROP){const m=meta[i];cell=C.crops[Math.min(4,m>>2)][Math.min(2,m&3)];}if(t===T.RARE){const m=meta[i];cell=C.rare[Math.min(3,m>>2)][Math.min(2,m&3)];}
+    if(TP[t].liq){const up=tileAt(x,y+1),top=up!==t&&!(t===T.INK&&up===T.TIDE);const lava=t===T.LAVA;lquad([x,y,.42,x+1,y,.42,x+1,y+1,.42,x,y+1,.42],cellUV(lava?(top?C.lavaT:C.lavaF):(top?C.inkT:C.inkF)),c4(),lava?2:1);continue;}
+    let cell=TP[t].cell,z=0;if(t===T.SKETCH)cell=meta[i]===2?C.sketchS:C.sketchB;if(t===T.SIGN)cell=meta[i]?C.sign1:C.sign0;if(t===T.CRANK)cell=C.crank[meta[i]&1];if(t===T.GEL)cell=C.gelpool[meta[i]&1];if(t===T.MURAL){cell=C.murals[meta[i]&3];z=-.45;}if(t===T.CREASE)z=-.45;if(t===T.CROP){const m=meta[i];cell=C.crops[Math.min(4,m>>2)][Math.min(2,m&3)];}if(t===T.RARE){const m=meta[i];cell=C.rare[Math.min(3,m>>2)][Math.min(2,m&3)];}
     if(t===T.DOOR){const m=meta[i];cell=(m&1)?((m&2)?C.doorOT:C.doorOB):((m&2)?C.doorT:C.doorB);}
     if(t===T.TRUNK)z=-.2;
     const l4=c4();quad([x,y,z,x+1,y,z,x+1,y+1,z,x,y+1,z],cellUV(cell),l4,EMIS(t,1));
-    if(t===T.TRUNK&&meta[i]){const r=canopyCell(meta[i]);const f=flat(x,y);quad([x-1.5,y+.2,-.25,x+2.5,y+.2,-.25,x+2.5,y+4.2,-.25,x-1.5,y+4.2,-.25],regionUV(r[0],r[1],256,256),[f,f,f,f],1);}
+    // a pine creased flat: the canopy's own picture, pressed down to under a tile
+    if(t===T.FLATP){const r=C.canopy[2],f=flat(x,y),h=.8+((x*7)%3)*.1;quad([x-1.5,y-.04,-.12,x+2.5,y-.04,-.12,x+2.5,y+h,-.12,x-1.5,y+h,-.12],regionUV(r[0]+58,r[1]+2,138,184),[f,f,f,f],1);}
+    if(t===T.TRUNK&&meta[i]){const r=canopyCell(meta[i]),f=flat(x,y),b=y+(meta[i]>2?-.75:.2);/* the pine's picture has room under its boughs */quad([x-1.5,b,-.25,x+2.5,b,-.25,x+2.5,b+4,-.25,x-1.5,b+4,-.25],regionUV(r[0],r[1],256,256),[f,f,f,f],1);}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.setAttribute('aL',new THREE.Float32BufferAttribute(L,3));g.setIndex(I);
   const k=cy*CW+cx;if(chunks[k]){chunks[k].geometry.dispose();chunks[k].geometry=g;}else{chunks[k]=new THREE.Mesh(g,worldMat);scene.add(chunks[k]);}
@@ -261,6 +263,8 @@ export function facePic(k,expr){const pl=k==='player';if(!pl&&!FOLK[k])return nu
 // Townsfolk looks (the human layers' o): their rigs wear these (rig.js), and SHEETS[k] is the still picture for portraits.
 // arm: the front arm angle they stand with (holding their tool), armB the back arm's.
 export const FOLK={
+  // Wren, the last Folder, only ever seen pressed into the page (asking.js): cream paper and ink lines, no colours of her own
+  wren:{skin:'#f4ecd8',hair:'#d9ccb4',tunic:'#efe3c8',pants:'#d9ccb4',boots:'#c9bda2',scarf:'#fbf8f0',arm:.1},
   guide:{skin:'#e8b88f',hair:'#7a4b2a',tunic:'#4f7fa6',pants:'#3b3552',boots:'#5a3a22',scarf:'#f1c04f',
     front:tt=>{tt.save();tt.translate(66,88);tt.rotate(-.3);rr(tt,-9,-12,18,22,2);fi(tt,'#f4f0e6',2);tt.strokeStyle='#d4483b';tt.lineWidth=1.5;tt.beginPath();tt.moveTo(-5,-4);tt.lineTo(0,2);tt.lineTo(5,-6);tt.stroke();tt.restore();},arm:-.9},
   painter:{skin:'#c98a60',hair:'#2a2130',tunic:'#f4f0e6',pants:'#3f6fa8',boots:'#3a2c22',
@@ -357,6 +361,7 @@ export const PFX={
   dustSnow:{cols:['#fbf8f0','#e6f1f7','#d5e6ef'],n:4,spd:1.8,grav:5,life:.7,up:1.6,s:.7,drag:.6},
   dustSand:{cols:['#e8cf8a','#d9b86a','#f3e2b0'],n:5,spd:2.2,grav:14,life:.45,up:1.8,s:.5},
   dustLeaf:{cols:['#d9822b','#c9a574','#e0b04a','#b5532c'],n:2,spd:1.4,grav:2,life:1.2,up:1.5,s:.9,drag:.8,sway:1.5,spin:1.4},
+  splashGel:{cols:['#5aa7e0','#8fcaf0','#cfe8fa'],n:5,spd:2.2,grav:12,life:.5,up:2.6,s:.9},
   splashInk:{cols:['#3a2a5a','#8a78b0','#6a5a90'],n:6,spd:3,grav:14,life:.5,up:3.5,s:.8},
   sparkLand:{cols:['#fff3c0','#ffd66b','#f1c04f'],n:8,spd:5,grav:10,life:.3,up:1.5,glow:1,s:.6},
 };

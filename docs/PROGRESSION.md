@@ -45,7 +45,9 @@ That puts it close to Frostsilver. Existing saves keep the tiles they were gener
 
 Each summon needs the previous tier's bars, and each tier's pickaxe needs the previous boss's drop, so the order is enforced by crafting. The exception is The Unfolded: `checkRitual()` does not check that the Folio is dead, so a player who finds the shrine and lights the candles on an Ink Moon can fight it early. That is hard to do by accident and nothing breaks, so it is left alone.
 
-The Ink Moon rolls at 20% a night from the second night on, so the wait for the final fight averages about five nights (a day is 10 minutes).
+The Ink Moon rolls at 20% a night from the second night on. Left to that, the wait for the final fight averaged about five nights (a day is 10 minutes), so once the four keepers have fallen the five candles call the moon themselves: at once at night, or at the next dusk. Lighting them early does nothing by itself, so the call can't be used to skip ahead.
+
+The numbers here are for Normal. Easy takes 40% off damage taken and 25% off foes' life, loses no coins on death and has a wider parry window; Hard adds 40% damage taken, 30% life and half again as many elites, and death costs half the coins (`DIFF` in `entities.js`).
 
 ## Difficulty curve
 
@@ -79,17 +81,17 @@ With a Frostsilver Blade (32) the Mainspring takes about 75 hits, between the Cr
 
 ## Paper tricks
 
-Three tools open side pockets in places you already passed (`tricks.js`). Each is crafted at an anvil from a boss's materials, so they come one per boss and send you back into earlier caves. None of the spots is on the way forward: each hides a chest.
+Three tools open side pockets in places you already passed (`tricks.js`). The Seam Ripper comes on the first night; the other two are crafted at an anvil from what later bosses and layers give, so they send you back into earlier caves. None of the spots is on the way forward: each hides a chest.
 
 | Trick | Tool (anvil recipe) | Earliest | What it opens |
 |---|---|---|---|
-| Tear | Seam Ripper (4 iron bars, 2 crane plumes) | After the Great Crane | A stitched seam in a cave wall (unbreakable) with a small brick pocket and a chest behind it. 2 per small world, about W/200 |
+| Tear | Seam Ripper (4 iron bars, 4 rope; Lumi also gives you one on the first night, for the cellar) | First night | A stitched seam in a cave wall (unbreakable) with a small brick pocket and a chest behind it. 2 per small world, about W/200 |
 | Stitch | Golden Needle (4 gold bars, 1 ink heart, 5 rope) | After the Inkwell Leviathan | A torn hole ten tiles across in the floor of a low corridor dug into the rock; stepping in throws you back (no damage: it's a locked door, not a trap). Sewn shut, its top row is a paper bridge to a pocket with a chest. 1–2 per small world |
 | Fold | Bone Folder (a Paper Ammonite, a Folded Trilobite, a cinder) | After the Charred Folio (fossils come from the Pressed Deep) | A crease mark on a cave floor whose partner is in a vault sealed all round, with a treasure chest. The vault's crease folds you back out without the tool. 1 per small world, about W/300 |
 
 ## The Hollow Archive
 
-The second hand-built dungeon (`dungeons.js`, issue #81), dug into the rock under a small gatehouse. Its front door opens once the Inkwell Leviathan is defeated, and its puzzle uses two of the paper tricks, so it also needs the Seam Ripper (after the Crane) and the Golden Needle (from the Leviathan's ink heart):
+The second hand-built dungeon (`dungeons.js`, issue #81), dug into the rock under a small gatehouse. Its front door opens once the Inkwell Leviathan is defeated, and its puzzle uses two of the paper tricks, so it also needs the Seam Ripper (from the first night) and the Golden Needle (from the Leviathan's ink heart):
 
 | Floor | What's there |
 |---|---|

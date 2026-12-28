@@ -19,6 +19,7 @@ import {
   binderHTML,cards,
   TRICKS,
   CARDS,RARITY,loreRead,readLore,facePic,setMul,hasAcc,hasBadge,hasBuff,isNight,BUFFS,
+  arcTalk,arcJournal,arcText,
 } from './game.js';
 
 // ================= UI =================
@@ -103,7 +104,7 @@ function nextTip(){const q=quests,has=id=>countItem(id)>0||player.armor.some(s=>
   if(!q.crane&&!has('moonbow')&&!has('moontome')&&!has('swallowtail'))return 'Between gold and Frostsilver, Moon Ink from Ink Moon nights makes the Moonstring Bow, Moonlit Tome and Swallowtail Launcher. '+(q.crane?'':'Then the Crane Charm, made from Frostsilver bars and paper, summons the Great Crane in the snowfield.');
   if(!q.crane)return 'Craft a Crane Charm from Frostsilver bars and paper, then use it in the snowfield.';
   if(!q.lev)return 'Crane Plumes make a Frostsilver Pickaxe for Inkstone. Then craft a Bottomless Inkwell and use it at the Ink Lake.';
-  if(q.folio&&!q.unfolded)return 'They say an old shrine hums beneath the ground on Ink Moon nights. Five small flames, and a riddle carved in stone.';
+  if(q.folio&&!q.unfolded)return 'They say an old shrine hums beneath the ground on Ink Moon nights. Five small flames, and a riddle carved in stone. With no keeper left to hold the seams, the flames may call that moon themselves.';
   if(!q.folio)return 'Ink Hearts make an Inkstone Pickaxe for Emberite deep down. Brew Fire Resistance Potions from Emberbloom first. A Burnt Bookmark summons the Charred Folio.';
   return 'You have beaten every boss in this world. Maybe try a Large world with a new seed?';}
 function sideHTML(){const k=side.kind;if(k==='folk')return folkHTML(side.key,side.line)+(side.list&&side.list.length?`<h3 style="margin-top:10px">For sale</h3>`+shopHTML(side.list)+sellHTML():'');
@@ -140,7 +141,7 @@ const lockTile=(img,how)=>`<div class="ptile" data-tip="${esc(how)}" role="img" 
 function partyHTML(){const p=player,have=PORDER.filter(id=>p.partners.includes(id)),miss=PORDER.filter(id=>!have.includes(id));
   const pets=PETORDER.filter(id=>countItem(PETS[id].item)>0),mts=Object.keys(MOUNTS).filter(id=>countItem(MOUNTS[id].item)>0);
   const lockPM=PETORDER.filter(id=>!pets.includes(id)).map(id=>lockTile(icon(PETS[id].item),PETS[id].how)).concat(Object.keys(MOUNTS).filter(id=>!mts.includes(id)).map(id=>lockTile(icon(MOUNTS[id].item),MOUNTS[id].how)));
-  return `<h3>Partners · ${have.length} / ${PORDER.length}</h3>`+have.map(id=>{const d=PARTNERS[id];return `<div class="pcard ${p.partner===id?'on':''}" data-p="${id}"><img src="${pPortrait(id)}" alt=""><div><b>${d.name}</b><span>${d.desc} Move: ${moveName(id)}. ${d.moveDesc}</span>${palQuestTxt(id)?`<small class="pq">${palQuestTxt(id)}</small>`:''}</div></div>`;}).join('')+
+  return `<h3>Partners · ${have.length} / ${PORDER.length}</h3>`+have.map(id=>{const d=PARTNERS[id];return `<div class="pcard ${p.partner===id?'on':''}" data-p="${id}"><img src="${pPortrait(id)}" alt=""><div><b>${d.name}</b><span>${d.desc} Move: ${moveName(id)}. ${d.moveDesc}</span>${palQuestTxt(id)?`<small class="pq">${palQuestTxt(id)}</small>`:''}${arcText(id)?`<small class="pq">${arcText(id)}</small>`:''}</div></div>`;}).join('')+
     (miss.length?`<div class="ptiles">${miss.map(id=>lockTile(pPortrait(id),PARTNERS[id].how)).join('')}</div>`:'')+
     `<h3 style="margin-top:10px">Pets &amp; mounts · ${pets.length+mts.length} / ${PETORDER.length+Object.keys(MOUNTS).length}</h3>`+
     pets.map(id=>{const d=PETS[id];return `<div class="pcard ${p.pet===id?'on':''}" data-pet="${id}"><img src="${icon(d.item)}" alt=""><div><b>${d.name}</b><span>${p.pet===id?'Following you. Click to send it home.':'Click to call it.'}</span></div></div>`;}).join('')+
@@ -238,7 +239,7 @@ export function setTab(k){if(k==='inv'||k==='craft'){if(!invOpen)setInv(true);if
 export function cycleTab(d=1){const i=TABS.findIndex(t=>t[0]===curTab());setTab(TABS[(i+d+TABS.length)%TABS.length][0]);}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.tab);});
 // a first meeting or a fresh memory line is staged as dialogue first, and the NPC's panel opens after it
-export function talkTo(n){const raw=npcLine(n.type);if(lineNew){say(npcSpeaker(n),raw,{done:()=>openTalk(n,plain(raw))});}else openTalk(n,plain(raw),1);}
+export function talkTo(n){if(arcTalk(n))return;const raw=npcLine(n.type);if(lineNew){say(npcSpeaker(n),raw,{done:()=>openTalk(n,plain(raw))});}else openTalk(n,plain(raw),1);}
 function openTalk(n,line,bub){const d=NPCDEF[n.type],t=n.type;SFX.pick();
   if(t==='merchant')openSide('shop',null,townShop(SHOP),'Merchant',line);else if(t==='painter')openSide('shop',null,SHOPS.painter,'Painter',line);else if(t==='nurse')openSide('nurse',null,null,'Nurse',line);else if(t==='guide')openSide('guide',null,null,'Guide',line);else if(t==='angler')openSide('angler',null,SHOPS.angler,'Angler',line);else if(t==='tinkerer')openSide('tinker',null,SHOPS.tinkerer,'Tinkerer',line);
   else openSide('folk',t,t==='traveler'?(wev.trav?wev.trav.stock:[]):SHOPS[t],d.name,line);
@@ -292,7 +293,7 @@ export function renderHearts(){const per=20,n=Math.ceil(player.max/per);const ke
   let m='';for(let i=0;i<player.maxMana/20;i++){const f=clamp((player.mana-i*20)/20,0,1);m+=`<img src="${icon('manacrystal')}" alt="" style="opacity:${f>0?1:.3};transform:scale(${f>0?.6+.4*f:.75});filter:${f>0?'none':'grayscale(1)'}">`;}$('mana').innerHTML=m;
   $('hpTxt').textContent=`Life ${Math.ceil(player.hp)} / ${player.max} · Mana ${Math.floor(player.mana)} / ${player.maxMana}`;}
 export const GOALS_SHOWN=3;
-export function renderQuests(){const left=QUESTS.filter(([k])=>!quests[k]);$('quests').innerHTML=`<b>Goals <small>${QUESTS.length-left.length} of ${QUESTS.length}</small></b>`+(left.length?left.slice(0,GOALS_SHOWN).map(([k,t])=>`<div><i></i>${t}</div>`).join(''):'<div class="done"><i></i>Every goal done</div>')+sideJournal()+palJournal();}
+export function renderQuests(){const left=QUESTS.filter(([k])=>!quests[k]);$('quests').innerHTML=`<b>Goals <small>${QUESTS.length-left.length} of ${QUESTS.length}</small></b>`+(left.length?left.slice(0,GOALS_SHOWN).map(([k,t])=>`<div><i></i>${t}</div>`).join(''):'<div class="done"><i></i>Every goal done</div>')+sideJournal()+palJournal()+arcJournal();}
 // the Journal tab's quest list: what's left in full, what's done on one line
 function questsHTML(){const left=QUESTS.filter(([k])=>!quests[k]),done=QUESTS.filter(([k])=>quests[k]);
   return `<h3>Quests · ${done.length} of ${QUESTS.length} done</h3><div class="qlist">`+left.map(([k,t],i)=>`<div class="${i?'':'next'}"><i></i>${t}</div>`).join('')+'</div>'+(done.length?`<p class="hint qdone">Done: ${done.map(q=>q[1]).join(' · ')}</p>`:'')+`<h3 style="margin-top:10px">Story</h3>`;}

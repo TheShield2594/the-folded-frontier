@@ -115,6 +115,12 @@ export function generate(sd){
   for(let x=x0-1;x<=x0+12;x++)tiles[idx(x,L+6)]=T.BRICK;for(let x=x0+1;x<=x0+10;x++)tiles[idx(x,L+7)]=T.BRICK;for(let x=x0+3;x<=x0+8;x++)tiles[idx(x,L+8)]=T.BRICK;
   for(let x=x0;x<=x0+11;x++)for(let y=L+1;y<=L+5;y++)walls[idx(x,y)]=2;
   tiles[idx(x0+2,L+1)]=T.BED;tiles[idx(x0+4,L+1)]=T.CHEST;tiles[idx(x0+6,L+1)]=T.BENCH;tiles[idx(x0+8,L+1)]=T.TABLE;tiles[idx(x0+9,L+1)]=T.CHAIR;tiles[idx(x0+5,L+4)]=T.TORCH;tiles[idx(x0+9,L+4)]=T.TORCH;
+  // Wren's cellar under the cabin: a seam sewn into the floor between the workbench and the table, and a small brick room under it.
+  // Lumi brings the Seam Ripper on the first night (partners.js), so the first paper trick happens at home, indoors.
+  const hx=x0+7;for(let x=x0+2;x<=x0+11;x++)for(let y=L-5;y<=L-1;y++){const i=idx(x,y),edge=x===x0+2||x===x0+11||y===L-5||y===L-1;tiles[i]=edge?T.BRICK:T.AIR;meta[i]=0;walls[i]=3;}
+  for(const y of[L,L-1]){tiles[idx(hx,y)]=T.SEAM;walls[idx(hx,y)]=2;}for(const x of[hx-1,hx,hx+1])tiles[idx(x,L-3)]=T.PLATFORM;
+  tiles[idx(x0+4,L-4)]=T.SHELF;tiles[idx(x0+4,L-3)]=T.CANDLE;tiles[idx(x0+3,L-4)]=T.CHAIR;tiles[idx(x0+9,L-4)]=T.CHEST;BIO.cellar=[hx,L-1];
+  chests.set(idx(x0+9,L-4),[{id:'cardpack',n:1},{id:'potion',n:2},{id:'fstar',n:3},{id:'ironbar',n:4},{id:'coin',n:45}].concat(new Array(15).fill(null)));
   const st=[{id:'woodwall',n:60},{id:'wood',n:40},{id:'torch',n:10},{id:'gel',n:6},{id:'potion',n:3},{id:'platform',n:10},{id:'woodbow',n:1},{id:'arrow',n:40},{id:'rope',n:30}];while(st.length<20)st.push(null);chests.set(idx(x0+4,L+1),st);
   return{spawn:{x:SPAWNX-4+.5,y:L+1},bed:{x:x0+2,y:L+1}};
 }

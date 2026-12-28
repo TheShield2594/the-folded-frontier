@@ -15,6 +15,8 @@ export default defineConfig({
   // through the main plugins, in a build through worker.plugins.
   plugins: [genHub(src)],
   worker: {format: 'es', plugins: ()=>[genHub(src)]},
+  // FF_API=http://localhost:8787 npm run dev passes /api/ to a save server running beside it (node server/save-server.mjs)
+  server: process.env.FF_API ? {proxy: {'/api': process.env.FF_API}} : {},
   // three.js alone is ~600 kB, so the single game bundle is expected to be large.
   build: {chunkSizeWarningLimit: 1000},
 });

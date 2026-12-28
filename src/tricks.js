@@ -45,7 +45,8 @@ export function planTricks(){if(!BIO||!BIO.uw||BIO.trick)return;const rng=mulber
       if(!rock(vx-1,vx+11,vy-1,vy+7))continue;
       for(let X=vx;X<=vx+10;X++)for(let Y=vy;Y<=vy+6;Y++){const edge=X===vx||X===vx+10||Y===vy||Y===vy+6;put(X,Y,edge?T.SEAL:T.AIR);walls[idx(X,Y)]=3;}
       put(vx+2,vy+1,T.CREASE);put(vx+5,vy+1,T.CANDLE);const ci=idx(vx+8,vy+1);tiles[ci]=T.CHEST;chests.set(ci,treasureLoot());
-      put(x,y,T.CREASE);tr.fold.push([x,y,vx+2,vy+1]);used.push([x,y],[vx+5,vy+3]);break;}}}
+      put(x,y,T.CREASE);tr.fold.push([x,y,vx+2,vy+1]);used.push([x,y],[vx+5,vy+3]);break;}}
+  if(BIO.cellar)tr.seam.push([BIO.cellar[0],BIO.cellar[1],0]);} // the one in the cabin floor (world.js)
 
 // ---- tear: the Seam Ripper rips the seam open from the bottom up
 export function tearSeam(x,y){if(!countItem('ripper')){toast('The rock is stitched shut along this seam. A seam ripper could open it.');SFX.rustle(.15,.4);return;}

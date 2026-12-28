@@ -132,7 +132,7 @@ const STEPS=[
 const PAPER={
   peel:{t:'Peel the page',x:()=>`That stone has a curling corner. ${INTER()} it to peel the wall away and see what is behind it.`},
   pop:{t:'Pop it out',x:()=>`A dashed sketch is a bridge or stairs waiting to be made. ${INTER()} it to pop it out of the page.`},
-  tear:{t:'Tear the seam',x:()=>`That rock is stitched shut. With the Seam Ripper in your backpack, ${INTER()} the seam to tear it open.`},
+  tear:{t:'Tear the seam',x:()=>`A seam has been sewn shut here. With the Seam Ripper in your backpack, ${INTER()} the seam to tear it open.`},
   stitch:{t:'Stitch it shut',x:()=>`The page is torn through here. With the Golden Needle in your backpack, ${INTER()} the tear to sew it into a paper bridge.`},
   fold:{t:'Fold the page',x:()=>`A crease mark folds the page onto its partner somewhere else. With the Bone Folder in your backpack, ${INTER()} the crease to step through.`},
   flat:{t:'Fold flat',x:()=>PAD()?`Hold down on the stick${SET.pad.flat>=0?` or ${K('flat')}`:''} to fold flat and crawl through one-tile gaps. Flattening also dodges hits.`:`Hold ${K('flat')} to fold flat and crawl through one-tile gaps. Flattening also dodges hits.`},

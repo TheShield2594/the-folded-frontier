@@ -53,7 +53,7 @@
   </div>
   <div id="toasts"></div>
   <div id="nums"></div>
-  <div id="dlg" class="sheet" hidden role="dialog" aria-live="polite" aria-labelledby="dlgName" tabindex="-1"><canvas id="dlgPic" width="96" height="96"></canvas><div class="dlgB"><b id="dlgName"></b><p id="dlgTxt"></p></div><i id="dlgNext" hidden>▼</i><i id="dlgTail"></i></div>
+  <div id="dlg" class="sheet" hidden role="dialog" aria-live="polite" aria-labelledby="dlgName" tabindex="-1"><canvas id="dlgPic" width="96" height="96"></canvas><div class="dlgB"><b id="dlgName"></b><p id="dlgTxt"></p><div id="dlgAsk" hidden></div></div><i id="dlgNext" hidden>▼</i><i id="dlgTail"></i></div>
   <div id="help">WASD move · Space jump · Left click use · Right click interact<br>E backpack &amp; crafting · H heal · M map · Esc pause</div>
   <div id="guide" hidden><small id="gdK"></small><b id="gdT"></b><p id="gdX"></p><div class="gdB"><button id="gdSkip" class="ghost" type="button">Skip</button><button id="gdOff" class="ghost" type="button">Turn off hints</button></div></div>
   <div id="tip" hidden></div>
@@ -63,7 +63,7 @@
     <div class="card">
       <h1 class="logo" id="logo">Folded Frontier</h1>
       <p class="tag">A papercraft sandbox. Dig, build, loot, and make a home.</p>
-      <div class="menu"><button id="contBtn" type="button" hidden>Continue</button><button id="code2Btn" class="ghost" type="button">Load save code</button><button id="newBtn" type="button">New World</button><button id="helpBtn" class="ghost" type="button">How to play</button><button id="setBtn" class="ghost" type="button">Settings</button><button id="achBtn" class="ghost" type="button">Achievements</button></div>
+      <div class="menu"><button id="contBtn" type="button" hidden>Continue</button><button id="code2Btn" class="ghost" type="button">Load save code</button><button id="srvBtn" class="ghost" type="button" hidden>Server worlds</button><button id="newBtn" type="button">New World</button><button id="helpBtn" class="ghost" type="button">How to play</button><button id="setBtn" class="ghost" type="button">Settings</button><button id="achBtn" class="ghost" type="button">Achievements</button></div>
     </div>
   </div>
   <div id="howto" class="over" hidden><div class="card">
@@ -90,19 +90,21 @@
           <dt>Gamepad</dt><dd>Plug one in and press a button. The right stick aims, <span data-pa="use">RT</span> uses the held item (hold it to draw a bow), <span data-pa="dash">X</span> dashes, <span data-pa="interact">B</span> talks, opens and peels whatever you aim at or stand next to, and holding <span data-pa="interact">B</span> blocks. Push down or hold <span data-pa="flat">D-pad ↓</span> to fold flat (it dodges hits too), and <span data-pa="heal">D-pad ↑</span> drinks a healing potion. <span data-pa="partner">D-pad ←</span> switches partner, <span data-pa="ability">D-pad →</span> uses its move and <span data-pa="mount">LS</span> mounts or dismounts. It rumbles on hits (Settings > Controller vibration sets how much), and button names follow the controller. Keys and buttons can be changed in Settings.</dd>
           <dt>NICE!</dt><dd>Stomp enemies by landing on them and tap <kbd>Space</kbd> on impact. With a sword, click again when the blade flashes gold near the end of a swing for a bonus hit worth 1.8× damage. Clicking too early spoils that swing's chance.</dd>
         </dl>
-        <p class="note">Your world saves in this browser automatically every minute and when you pause.</p>
+        <p class="note">Your world saves in this browser automatically every minute and when you pause. On a self-hosted server it can also be kept there: see Server worlds on the title screen.</p>
         <div class="menu" style="margin:12px 0 0"><button id="helpClose" type="button">Back</button></div>
       </div>
   </div></div>
   <div id="pause" class="over" hidden>
-    <div class="card"><h1 class="logo">Paused</h1><p class="tag" id="seedTxt"></p>
-      <div class="menu"><button id="resBtn" type="button">Resume</button><button id="saveBtn" class="ghost" type="button">Save now</button><button id="set2Btn" class="ghost" type="button">Settings</button><button id="ach2Btn" class="ghost" type="button">Achievements</button><button id="codeBtn" class="ghost" type="button">Save code</button><button id="quitBtn" class="ghost" type="button">Title screen</button></div>
+    <div class="card"><h1 class="logo">Paused</h1><p class="tag" id="seedTxt"></p><p class="tag" id="srvLine" role="status" hidden></p>
+      <div class="pDiff"><span>Difficulty</span><div class="seg" id="diff2Seg" role="group" aria-label="Difficulty of this world"><button type="button" data-d="easy">Easy</button><button type="button" data-d="normal">Normal</button><button type="button" data-d="hard">Hard</button></div></div>
+      <div class="menu"><button id="resBtn" type="button">Resume</button><button id="saveBtn" class="ghost" type="button">Save now</button><button id="set2Btn" class="ghost" type="button">Settings</button><button id="ach2Btn" class="ghost" type="button">Achievements</button><button id="codeBtn" class="ghost" type="button">Save code</button><button id="srv2Btn" class="ghost" type="button" hidden>Server</button><button id="quitBtn" class="ghost" type="button">Title screen</button></div>
     </div>
   </div>
   <div id="newWorld" class="over" hidden><div class="card"><div class="sheet"><h3>Create a world</h3>
     <div class="set"><label for="seedIn">Seed</label><div class="seedRow"><input id="seedIn" type="text" maxlength="24" autocomplete="off" spellcheck="false"><button id="seedRnd" class="ghost" type="button">Random</button></div>
-      <span>Size</span><div class="seg" id="sizeSeg"><button type="button" data-s="s">Small</button><button type="button" data-s="m">Medium</button><button type="button" data-s="l">Large</button><button type="button" data-s="h">Huge</button></div></div>
-    <p class="note" id="sizeNote"></p>
+      <span>Size</span><div class="seg" id="sizeSeg"><button type="button" data-s="s">Small</button><button type="button" data-s="m">Medium</button><button type="button" data-s="l">Large</button><button type="button" data-s="h">Huge</button></div>
+      <span>Difficulty</span><div class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button type="button" data-d="easy">Easy</button><button type="button" data-d="normal">Normal</button><button type="button" data-d="hard">Hard</button></div></div>
+    <p class="note" id="sizeNote"></p><p class="note" id="diffNote"></p>
     <div class="lookBox"><canvas id="lookPrev" width="96" height="144" role="img" aria-label="Preview of your character"></canvas>
       <div><div class="lookHead"><b>Your look</b><button id="lookRnd" class="ghost" type="button">Shuffle</button></div><div class="set lookRows" id="lookRows"></div></div></div>
     <p class="note">Every world has a meadow, a snowfield, an ink lake, a desert and a burnt underworld far below. The same seed always makes the same world.</p>
@@ -151,6 +153,16 @@
     <textarea id="codeTxt" spellcheck="false" placeholder="Paste a save code that starts with FF1: here" style="width:100%;box-sizing:border-box;height:140px;font:12px/1.4 ui-monospace,monospace;border:2px solid var(--ink);border-radius:8px;padding:8px;background:#fffaf0;color:var(--ink);resize:vertical"></textarea>
     <div class="menu" style="margin:12px 0 0"><button id="codeMake" type="button">Make code from my world</button><button id="codeCopy" class="ghost" type="button">Copy</button><button id="codeLoad" class="ghost" type="button">Load this code</button><button id="codeClose" class="ghost" type="button">Close</button></div>
     <p class="note" id="codeMsg"></p></div></div></div>
+  <div id="srvBox" class="over" hidden><div class="card"><div class="sheet"><h3>Server worlds</h3>
+    <p class="note" style="margin-top:0">Keep your worlds on this server, so clearing the browser can't lose them and you can carry on from another device. This browser remembers the sign-in until you disconnect.</p>
+    <div class="set" id="srvForm"><label for="srvName">Your name</label><input id="srvName" type="text" maxlength="64" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <label for="srvPass" id="srvPassRow">Server password</label><input id="srvPass" type="password" autocomplete="current-password">
+      <label for="srvPin">PIN (optional)</label><input id="srvPin" type="password" maxlength="64" autocomplete="off"></div>
+    <div id="srvIn" hidden><p class="note">Signed in as <b id="srvWho"></b>.</p>
+      <div id="srvConf" hidden><b>This world was also played somewhere else.</b><p class="note">Pick the one to go on with. The other stays on the server as a world of its own.</p><div class="menu"><button id="srvMine" type="button">Keep this browser's</button><button id="srvTheirs" type="button">Take the server's</button></div></div>
+      <div id="srvList"></div></div>
+    <p class="note" id="srvMsg" role="status"></p>
+    <div class="menu" style="margin:12px 0 0"><button id="srvGo" type="button">Connect</button><button id="srvOff" class="ghost" type="button">Disconnect</button><button id="srvClose" class="ghost" type="button">Close</button></div></div></div></div>
   <div id="dashCd" hidden></div><div id="drawCd" hidden></div>
   <div id="padHint" hidden><span data-pb="0">A</span> select · <span data-pb="2">X</span> split or ×5 · <span data-pb="5">RB</span> quick move · <span data-pb="4">LB</span> next page · <span data-pb="1">B</span> or <span data-pb="3">Y</span> close</div>
   <div id="pack" hidden><div class="pk-stage"><h2 id="pkTitle"></h2><div id="pkWrap"></div><div id="pkCards"></div><p id="pkHint"></p><button type="button" id="pkDone" class="ghost"></button></div></div>

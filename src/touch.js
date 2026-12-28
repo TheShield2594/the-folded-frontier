@@ -1,8 +1,10 @@
 // Touch controls for phones and tablets: joystick, action buttons, tap the world to use or interact, touch backpack.
 import {
-  $,craftRec,cursor,cyclePartner,dashPress,dlgNext,dropItem,fireHook,initAudio,invOpen,ITEMS,jumpPress,mapOpen,mouse,npcs,
+  $,askNear,boss,craftRec,cursor,cyclePartner,dashPress,dlgNext,dropItem,fireHook,initAudio,invOpen,ITEMS,jumpPress,mapOpen,mouse,npcs,
   pad,padInteract,partnerAbility,pause,player,quickHeal,reachOK,renderer,screenToWorld,setCursor,setInv,
   setInvDirty,shieldItem,slotClick,state,T,tileAt,toggleMap,toggleMount,touch,upx,cycleMini,
+  seamNear,seamOn,
+  dlgTap,arcNear,strayAt,
 } from './game.js';
 
 // ================= touch =================
@@ -42,9 +44,9 @@ $('touch').addEventListener('touchstart',e=>{const b=e.target.closest('[data-act
 
 // tap the world: talk to townsfolk and open doors/chests/signs where you tap, otherwise use the held item there
 const TAPT=new Set([T.SEAM,T.RIP,T.CREASE,T.CRANK,T.GATE,T.STACKS,T.STARDOOR,T.CRATE,T.WELLDOOR,T.MURAL,T.PEEL,T.SKETCH,T.SIGN,T.ALTAR,T.DOOR,T.CHEST,T.CROP,T.RARE,T.CLOCK,T.BED]);
-function tapTarget(wx,wy){if(npcs.some(n=>Math.abs(wx-n.x)<1&&wy>n.y-.3&&wy<n.y+2.2))return true;const tx=Math.floor(wx),ty=Math.floor(wy);return reachOK(tx,ty,6.5)&&TAPT.has(tileAt(tx,ty));}
+function tapTarget(wx,wy){if(arcNear()){const[sx,sy]=strayAt();if(Math.hypot(wx-sx,wy-sy)<1.3)return true;}const sm=seamNear()&&seamOn();if(sm&&Math.abs(wx-sm.x)<sm.w/2+1&&wy>sm.y-.5&&wy<sm.y+sm.h+1)return true;if(askNear()&&Math.abs(wx-boss.x)<boss.w/2+1&&wy>boss.y-.5&&wy<boss.y+boss.h+1)return true;if(npcs.some(n=>Math.abs(wx-n.x)<1&&wy>n.y-.3&&wy<n.y+2.2))return true;const tx=Math.floor(wx),ty=Math.floor(wy);return reachOK(tx,ty,6.5)&&TAPT.has(tileAt(tx,ty));}
 renderer.domElement.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];$('tip').hidden=true;
-  if(state==='talk'){initAudio();dlgNext();return;}if(state!=='play')return;
+  if(state==='talk'){initAudio();dlgTap();return;}if(state!=='play')return;
   if(cursor){dropItem(cursor.id,cursor.n,player.x+player.face*.8,player.y+1.2,player.face*6,4,1);setCursor(null);setInvDirty(true);return;}
   if(invOpen){setInv(false);return;}if(mapOpen){toggleMap(false);return;}
   mouse.x=t.clientX;mouse.y=t.clientY;[mouse.wx,mouse.wy]=screenToWorld(mouse.x,mouse.y);

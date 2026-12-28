@@ -1,15 +1,17 @@
 // Partner stories: a personal quest per partner that upgrades their move, banter that reacts to biomes,
 // bosses, seasons and events, and little chats with the townsfolk. Saved per world in `pals`.
 import {
-  $,biomeAt,boss,camera,curBio,dlgBusy,enemies,inkMoon,isFest,isNight,npcs,PARTNERS,partnerCheer,
+  $,biomeAt,boss,camera,curBio,dlgBusy,enemies,lore,inkMoon,isFest,isNight,npcs,PARTNERS,partnerCheer,
   partnerSpeaker,player,pick,plain,pt,pv,quests,rand,renderQuests,say,season,setInvDirty,SFX,stat,state,
   toast,upx,wev,
   playerCheer,
+  BIO,calmMeadow,inGlue,
 } from './game.js';
 
 // ================= partner stories =================
-// q: personal quest per partner (1 asked, 2 done); n: quest progress; heard: banter already said ('partner:key').
-export const newPals=()=>({q:{},n:{},heard:{}});
+// q: personal quest per partner (1 asked, 2 done); n: quest progress; heard: banter already said ('partner:key');
+// a, c, d: the character arcs' stages, answers, and days and places (arcs.js).
+export const newPals=()=>({q:{},n:{},heard:{},a:{},c:{},d:{}});
 export let pals=newPals();
 // true once a partner's personal quest is done and their move is upgraded (Flare+, Snip Spin+, Dig+, Rekindle+)
 export const palUp=k=>pals.q[k]===2;
@@ -17,7 +19,7 @@ export const moveName=k=>PARTNERS[k].move+(palUp(k)?'+':'');
 // Personal quests. Progress only counts while that partner is the one with you (see palEv).
 export const PQUEST={
   lumi:{n:'Night Watch',need:3,what:'nights survived with Lumi',up:'Flare+ lights a wider circle and stuns for longer.',
-    ask:['{sad}Before the Guide found me, I spent every night ~alone~ in the dark.','{happy}Keep me with you for *three whole nights?* I think my light could grow.'],
+    ask:['{sad}Before I found your window, I spent every night ~alone~ in the dark.','{happy}Keep me with you for *three whole nights?* I think my light could grow.'],
     done:['{surprised}Three nights, and I never flickered *once!*','{happy}Look how big my flame is! *Flare+* lights a much wider circle now.']},
   snip:{n:'Jar Breaker',need:30,what:'slimes defeated with Snip',up:'Snip Spin+ spins longer, in a wider circle.',
     ask:['{angry}Every slime out there is a *cousin* of that jelly king.','{happy}Squish *thirty* of them with me at your side and I will sharpen right up.'],
@@ -43,6 +45,15 @@ export function palEv(ev,e){const k=player.partner;if(!k||player.dead)return;
 // stopping the game, for boss fights and invasions.
 const bossUp=()=>boss&&!boss.dying&&enemies.includes(boss);
 const BANTER=[
+  ['gel',()=>inGlue(player.x)&&BIO.glue.seen&&curBio==='forest'&&!bossUp(),{lumi:'{sad}This is the King\'s *glue.* He held the meadow down for so long... {surprised}and now it is all ~coming loose~.',snip:'{angry}My legs are *stuck.* {sad}All six of them.',smudge:'{happy}The ground is *wobbly!* {surprised}Why is the ground wobbly?',ember:'{neutral}Whoever is holding this seam is *tired.* You can feel it.'}],
+  ['healed',()=>calmMeadow(player.x)&&curBio==='forest',{lumi:'{happy}Listen. No more ~dripping~. The meadow is just... *a meadow.*',snip:'{happy}*Flowers!* {neutral}I will not snip them. {sad}Maybe one.',smudge:'{happy}Dry ground! *Rolling time!*',ember:'{neutral}He held on until his hands were nothing but glue. {happy}Look what was waiting under it.'}],
+  ['pine',()=>curBio==='snow'&&!!BIO.pine&&!BIO.pine.done&&!!BIO.pine.seen&&!bossUp(),{lumi:'{sad}Somebody pressed these pines ~flat.~ {neutral}Not to be cruel. The way you press a flower, to *keep* it.',snip:'{angry}Feathers with *edges.* {surprised}I have met kinder scissors, and I *am* scissors.',smudge:'{surprised}The trees are lying down! {sad}I said *good tree* and they did not get up.',ember:'{neutral}Hold a fold too tight for too long and it turns into a *blade.*'}],
+  ['pine2',()=>curBio==='snow'&&!!BIO.pine&&BIO.pine.done===2,{lumi:'{happy}They all stood up *at once!* Like they had been holding their breath.',snip:'{neutral}The wind does not cut any more. {happy}That is *my* job.',smudge:'{happy}The trees got up! *Good trees!*',ember:'{happy}Hear that? {neutral}The wind in the pines. That is what letting go sounds like.'}],
+  ['tide',()=>curBio==='lake'&&!!BIO.tide&&!BIO.tide.done&&!!BIO.tide.seen&&!bossUp(),{lumi:'{surprised}The ink is falling *up.* {sad}I do not like it when things forget the rules.',snip:'{neutral}You swim in the bottom and it spits you out of the top. {happy}I want to go *again.*',smudge:'{sad}The lake is standing on its back legs. {neutral}It only does that when it is *scared.*',ember:'{angry}It was bad enough when the ink stayed *down.*'}],
+  ['tide2',()=>curBio==='lake'&&!!BIO.tide&&BIO.tide.done===2,{lumi:'{happy}Look, it is so still that there are *two* of me.',snip:'{neutral}Flat as a page. {happy}I could *cut a straight line* across that.',smudge:'{happy}The lake is asleep. {neutral}~Night night, lake.~',ember:'{neutral}It never wanted to be a monster. It wanted to be a *lake.*'}],
+  ['burn',()=>curBio==='under'&&!!BIO.burn&&!BIO.burn.done&&!!BIO.burn.seen&&!bossUp(),{lumi:'{surprised}Sparks first, then fire. {neutral}If you see it glitter, *step back.*',snip:'{angry}The floor is on *fire.* {sad}Why is the floor always the problem?',smudge:'{sad}Hot hot hot. {surprised}That one *breathed* on me!',ember:'{sad}Those were instructions, once. How to fold a hill. How to fold a *bird.* {neutral}Somebody should put them out.'}],
+  ['burn2',()=>curBio==='under'&&!!BIO.burn&&BIO.burn.done===2,{lumi:'{happy}It is almost *cozy* down here now.',snip:'{surprised}Flowers. In the *fire place.* {happy}Fine. I am impressed.',smudge:'{happy}My paws are only *warm* now!',ember:'{happy}Emberblooms. {neutral}They only open where something finished burning.'}],
+  ['asked',()=>lore.end==='asked'&&!!quests.unfolded,{lumi:'{sad}Wren *saw* my light. All that time. {happy}I am going to keep it lit forever.',snip:'{surprised}You just... *talked* to it? {neutral}Huh. {happy}I should try that before snipping.',smudge:'{happy}The big page is having a *nap!* {surprised}Shhh. I will bark ~quietly~.',ember:'{happy}The word *worked.* {neutral}I carried it all the way out of the fire for that.'}],
   ['boss',bossUp,{lumi:'Stay in my light. I will flash when it gets close!',snip:'Big one! More to snip!',smudge:'Arf! Arf! That one is HUGE!',ember:'I will keep you lit. Go!'},1],
   ['army',()=>wev.k==='army',{lumi:'Paper soldiers! Keep them away from the houses!',snip:'Folded soldiers? I love a good cut.',smudge:'Grr! Nobody folds OUR town!',ember:'Paper burns. Just saying.'},1],
   ['storm',()=>wev.k==='storm',{lumi:'Hold on to me, the wind is pulling my flame!',snip:'Parcels! Snip them open!',smudge:'Wheee! Everything is flying!',ember:'Too windy! My tail keeps going out!'},1],
@@ -56,7 +67,7 @@ const BANTER=[
   ['crane',()=>quests.crane,{lumi:'{happy}The Great Crane is unfolded. The snowfield feels *lighter.*',snip:'{happy}That big bird had it *coming.* {angry}Snip!',ember:'{sad}A fellow bird. {neutral}But a *mean* one.'}],
   ['lev',()=>quests.lev,{lumi:'{surprised}The Leviathan is *gone!* {happy}The lake is almost clear.',snip:'{happy}We beat a *sea monster!* {surprised}An *ink* monster. {happy}Still counts!',smudge:'{happy}The big ink fish is gone! {surprised}Does that mean *more ink for me?*'}],
   ['folio',()=>quests.folio,{lumi:'{sad}All those burnt pages. {happy}At least nobody can *read them at us* anymore.',snip:'{happy}Snipped the oldest book in the world! {neutral}Mostly its *bookmark.*',smudge:'{happy}I *fetched* a page from the Folio. {surprised}It says ~woof~? {neutral}Maybe that was me.',ember:'{surprised}The Charred Folio! {happy}It burned so bright. {neutral}*Not* jealous.'}],
-  ['unfolded',()=>quests.unfolded,{lumi:'{surprised}The Unfolded... {sad}I think it was *lonely,* too.',snip:'{surprised}That thing had no *folds* at all! {angry}Unnatural.',smudge:'{sad}I hid behind you the whole time. {happy}You were *very brave.*',ember:'{neutral}Blank pages, all of it. {happy}Now *we* get to write on them.'}],
+  ['unfolded',()=>quests.unfolded&&lore.end!=='asked',{lumi:'{surprised}The Unfolded... {sad}I think it was *lonely,* too.',snip:'{surprised}That thing had no *folds* at all! {angry}Unnatural.',smudge:'{sad}I hid behind you the whole time. {happy}You were *very brave.*',ember:'{neutral}Blank pages, all of it. {happy}Now *we* get to write on them.'}],
   ['spring',()=>season().k==='spring',{lumi:'{happy}Spring! Blossoms everywhere, and they *glow* in my light.',snip:'{happy}Spring cleaning! {neutral}I will *snip* the weeds.',smudge:'{happy}The dirt smells *new* in spring!',ember:'{neutral}Petals burn fast. {sad}I will be *careful.*'}],
   ['summer',()=>season().k==='summer',{lumi:'{sad}Summer nights are *so short.* {happy}Less time to shine, more time to nap.',snip:'{happy}Summer! Beach weather! {sad}Where is the beach?',smudge:'{sad}Too hot. I am going to lie *flat* in the shade.',ember:'{happy}Summer! {surprised}Wait, is it hot or is that *me?*'}],
   ['fall',()=>season().k==='fall',{lumi:'{happy}Fall leaves are the same color as my lantern. {happy}We *match!*',snip:'{happy}Crunchy leaves! {angry}*Snip snip snip!*',smudge:'{happy}Leaf piles! {surprised}Can I jump in them? *Please?*',ember:'{surprised}So many dry leaves. {neutral}I will fly *extra high.*'}],

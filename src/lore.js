@@ -12,8 +12,8 @@ import {
 // (keys are saved, keep them stable). Pages are read in the backpack's Journal tab (loreHTML).
 export let lore={f:{}};
 export const newLore=()=>({f:{},ch:[]});
-// kind: landmark, letter, mural, keeper (key = the boss's quest), partner (key = the partner), epilogue.
-// t title, x text, h hint while locked; partners also say their page (s) a little after they join.
+// kind: landmark, letter, mural, keeper (key = the boss's quest), dungeon (key = 'd_' + its boss's quest), partner (key = the partner), epilogue.
+// t title, x text, xa the text instead when the First Page was asked to rest (asking.js, lore.end), h hint while locked; partners also say their page (s) a little after they join.
 export const LORE=[
   {k:'tree',kind:'landmark',t:'The Folded Tree',h:'A giant tree stands somewhere in the Paper Meadow.',
     x:'Carved into a root in tiny, careful letters: "The first fold. Everything else was folded around it. If this tree ever drops its leaves out of season, the paper is tired." Its leaves are falling now, whatever the season.'},
@@ -48,7 +48,18 @@ export const LORE=[
   {k:'folio',kind:'keeper',t:'Keeper: the Charred Folio',h:'Defeat the Charred Folio.',
     x:'The Folio held the instructions for every fold in the world, and burned when the underworld\'s creases tore open. One scorched line is still readable: "The First Page must never be flattened, only asked."'},
   {k:'unfolded',kind:'keeper',t:'The Unfolded',h:'Solve the riddle of the ink shrine.',
-    x:'The First Page itself, the one part of the sheet that never took a crease. It never hated the world; it only remembered being flat and wanted to rest. When it fell it let go of every seam at once, and the world did not fall apart. It began to fold itself.'},
+    x:'The First Page itself, the one part of the sheet that never took a crease. It never hated the world; it only remembered being flat and wanted to rest. When it fell it let go of every seam at once, and the world did not fall apart. It began to fold itself.',
+    xa:'The First Page itself, the one part of the sheet that never took a crease. It never hated the world; it only remembered being flat and wanted to rest. Nobody had ever asked it to let go. You did, and it lay down, and the world did not fall apart. It began to fold itself.'},
+  {k:'d_scrap',kind:'dungeon',t:'The Great Scrapworks',h:'Beat what runs the Great Scrapworks.',
+    x:'A work order is still clipped to the rollers: "Bad folds in, clean sheets out. Nothing is thrown away." The Pulper turned every mistake the Folders made back into paper. When no more mistakes came down the chute, it went looking for some, and to a machine like that, everything with a crease looks like one.'},
+  {k:'d_clock',kind:'dungeon',t:'The Folded Clocktower',h:'Beat what ticks in the Folded Clocktower.',
+    x:'Behind the Mainspring, the names of the winders are scratched into the brass, one a year, and the last is Wren. "I wound it as far as it goes. If the tower in the dunes stops, this one will have to count for both." It did. It counted until the counting was all there was of it.'},
+  {k:'d_arch',kind:'dungeon',t:'The Hollow Archive',h:'Beat what nests in the Hollow Archive.',
+    x:'The Archive kept one book for every Folder, and each book ends the same way, with a fold instead of a last page. The Bookmoth had eaten the shelves hollow, but it never touched those pages. It had curled up around them. It seems even a moth can tell when someone is still inside.'},
+  {k:'d_obs',kind:'dungeon',t:'The Origami Observatory',h:'Beat what turns under the Observatory\'s dome.',
+    x:'The charts are not of stars. They are of pinholes: every place the great sheet was ever pinned up, with light coming through from behind it. On the last chart the Stargazer has drawn a small arrow off the edge of the paper and written, "Someone is holding the lamp."'},
+  {k:'d_temple',kind:'dungeon',t:'The Sunken Inkwell Temple',h:'Beat what writes in the Sunken Inkwell Temple.',
+    x:'The Grand Nib drew the first line there ever was, a horizon, and the sheet was folded along it. Under a hundred years of the Scribe\'s crossings-out you can still read what it wrote beside the line, the oldest words in the world: "Is this all right?" Nobody had written an answer. There is room for one.'},
   {k:'lumi',kind:'partner',t:'Lumi remembers',h:PARTNERS.lumi.how,
     x:'Lumi was the Folders\' night-lantern, left burning in a cabin window so the dark would stay folded away. Wren used to talk to Lumi while she worked, about the paper getting tired.',
     s:['{surprised}I remember now! I was the Folders\' *night-lantern*.','{sad}Wren kept me in her window. She said the paper was getting ~tired~.']},
@@ -61,11 +72,12 @@ export const LORE=[
   {k:'ember',kind:'partner',t:'Ember remembers',h:PARTNERS.ember.how,
     x:'Ember is a spark that jumped from the Charred Folio as it burned. It still carries one word of the Folio\'s instructions: ask.',
     s:['{neutral}When the Folio burned, I jumped out with *one word* still in me.','{happy}The word is *ask*. I think it is for the First Page.']},
-  {k:'awake',kind:'epilogue',t:'Epilogue: the world folds itself',h:'Defeat The Unfolded.',
-    x:'A last note from Wren, tucked into your journal where no note was before: "If you are reading this, the First Page let go and the world is folding itself now: new creases, new shapes, Foilite shining where the paper was never pressed. It does not need Folders anymore. It needs someone to walk it. Go and see what it folds into."'},
+  {k:'awake',kind:'epilogue',t:'Epilogue: the world folds itself',h:'See the riddle of the ink shrine through.',
+    x:'A last note from Wren, tucked into your journal where no note was before: "If you are reading this, the First Page let go and the world is folding itself now: new creases, new shapes, Foilite shining where the paper was never pressed. It does not need Folders anymore. It needs someone to walk it. Go and see what it folds into."',
+    xa:'A last note from Wren, tucked into your journal where no note was before: "It is quiet in here now. The First Page is asleep, and I find I can hold this crease with one hand. All those years I wrote letters about how to keep it down, and it only wanted somebody to ask. The world folds itself now. It does not need Folders anymore. It needs someone to walk it. Go and see what it folds into. And say goodnight to Lumi for me."'},
 ];
 const LK=Object.fromEntries(LORE.map(l=>[l.k,l]));
-const KIND={landmark:'Landmarks',letter:'Wren\'s letters',mural:'Murals',keeper:'The keepers',partner:'Partners',epilogue:'Epilogue'};
+const KIND={landmark:'Landmarks',letter:'Wren\'s letters',mural:'Murals',keeper:'The keepers',dungeon:'The dungeons',partner:'Partners',epilogue:'Epilogue'};
 export const loreCount=()=>LORE.filter(l=>lore.f[l.k]).length;
 // find a page; quiet skips the toast (pages filled in on load)
 export function findLore(k,quiet){if(!LK[k]||lore.f[k])return false;lore.f[k]=1;setInvDirty(true);if(!quiet){toast(`New Journal page: ${LK[k].t} (${loreCount()} of ${LORE.length})`,'gold');SFX.nice();}return true;}
@@ -83,7 +95,7 @@ export function loreHTML(){const nu=loreUnread();let h=`<div class="sideTip"><b>
     h+=L.map(l=>lore.f[l.k]?`<div class="lore${lore.f[l.k]===1?' new':''}" data-lore="${l.k}" role="button"><b>${l.t}</b>${lore.f[l.k]===1?'<i>New</i>':''}</div>`:`<div class="lore lock" data-lore="${l.k}"><b>???</b><span>${l.h}</span></div>`).join('')+'</div>';}
   return h;}
 export function loreRead(k){const l=k&&LK[k];if(!l||!lore.f[k])return '';const L=LORE.filter(o=>o.kind===l.kind&&lore.f[o.k]),i=L.indexOf(l);
-  return `<div class="row loreNav"><button type="button" class="ghost loreBack">‹ All pages</button><small>${KIND[l.kind]} · ${i+1} of ${L.length} found</small></div><article class="loreRead"><h2>${l.t}</h2><p>${l.x}</p></article>`+
+  return `<div class="row loreNav"><button type="button" class="ghost loreBack">‹ All pages</button><small>${KIND[l.kind]} · ${i+1} of ${L.length} found</small></div><article class="loreRead"><h2>${l.t}</h2><p>${lore.end==='asked'&&l.xa||l.x}</p></article>`+
     (L.length>1?`<div class="row loreNav">${i>0?`<div class="lore" data-lore="${L[i-1].k}" role="button"><b>‹ ${L[i-1].t}</b></div>`:''}${i<L.length-1?`<div class="lore" data-lore="${L[i+1].k}" role="button" style="margin-left:auto"><b>${L[i+1].t} ›</b></div>`:''}</div>`:'');}
 
 // ================= murals =================
@@ -181,13 +193,13 @@ function drawDragon(t,w,h){const by=h-30;
 // runs every frame while playing: landmarks found by walking up to them, keeper pages when a boss falls, partner
 // pages (said aloud) a little after a partner joins, and the epilogue a while after the World Awakening
 let loreT=0,awT=12;const palT={};
-const BOSSK=['king','crane','lev','folio','unfolded'];
+const BOSSK=['king','crane','lev','folio','unfolded'],DUNK=['scrap','clock','arch','obs','temple'];
 export function updateLore(dt){if(player.dead)return;if((loreT-=dt)>0)return;loreT=.5;
   for(const[k,x,y]of BIO.marks||[]){if(lore.f[k]||Math.abs(player.x-x)>14||player.y<y-14)continue;findLore(k);chapterCard(null,MARKS[k].n,'A page of the story has been found.','Landmark');}
-  for(const k of BOSSK)if(quests[k]&&!lore.f[k])findLore(k);
+  for(const k of BOSSK)if(quests[k]&&!lore.f[k])findLore(k);for(const k of DUNK)if(quests[k]&&!lore.f['d_'+k])findLore('d_'+k);
   for(const k of player.partners){if(lore.f[k]||!LK[k])continue;palT[k]=(palT[k]??10)-.5;if(palT[k]>0||enemies.some(e=>Math.abs(e.x-player.x)<16&&Math.abs(e.y-player.y)<12))continue;findLore(k);if(LK[k].s)say(partnerSpeaker(k),LK[k].s,{wait:1});}
   if(isAwake()&&!lore.f.awake&&(awT-=.5)<=0)findLore('awake');}
 // on load: fill in pages already earned (bosses beaten, partners met, an awakened world) without toasts
-export function syncLore(){for(const k of BOSSK)if(quests[k])findLore(k,true);for(const k of player.partners)findLore(k,true);if(isAwake())findLore('awake',true);awT=12;}
+export function syncLore(){for(const k of BOSSK)if(quests[k])findLore(k,true);for(const k of DUNK)if(quests[k])findLore('d_'+k,true);for(const k of player.partners)findLore(k,true);if(isAwake())findLore('awake',true);awT=12;}
 // Imported bindings are read-only, so other modules assign these through setters.
 export function setLore(v){return lore=v;}

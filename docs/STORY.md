@@ -43,6 +43,69 @@ itself. That is the **World Awakening** (#32): creases where one place folds int
 silver lining) along the new folds deep down, and monsters that grow bolder. The epilogue page, Wren's last note,
 says the world doesn't need Folders anymore; it needs someone to walk it.
 
+## The keepers' failing seams
+
+A keeper losing its hold should show in the world before the fight, and mend after it (`src/keepers.js`). Each keeper has its
+own.
+
+- **The Weeping Meadow:** the King's gel wells up in a stretch of Paper Meadow outside the town and creeps further each dawn.
+  Wading through it is slow and hops are short, and it draws slimes. It can be scraped up, which is a start on the gel a Gel
+  Crown needs, but it wells back overnight.
+- **Beating the King** stops it at once, but the healing waits until the player comes back to see it: the gel lets go from
+  where they stand and flowers come up in its place. The healed meadow has fewer foes by day.
+- **The Great Crane:** gusts off the snowfield press the pines flat, more of them each dawn, and throw sharp feathers. Beating it
+  lets them stand up again, and bare spots get new pines.
+- **The Inkwell Leviathan:** pillars of ink stand up out of the Ink Lake. They lift a swimmer and spit ink. Beating it calms the lake.
+- **The Charred Folio:** creases in the Burnt Underworld tear open and breathe fire on a cycle, with a warning glow first. Beating it
+  closes them, and Emberblooms grow where they were.
+- Partners and townsfolk speak about each before and after. All of it heals only when the player is there to see it.
+
+## Two endings: fought or asked
+
+The Folio's scorched line says the First Page "must never be flattened, only asked", and Ember carries that one word out of
+the fire. The fight can end either way (`src/asking.js`):
+
+- **Fought:** bring its life to zero, as with any boss.
+- **Asked:** once Ember has remembered the word, The Unfolded goes still now and then during the fight and listens for a few
+  seconds. Interact near it asks. It answers with a question, and the player can only reply if they have found the page that
+  knows. Each reply moves the fight on one phase, so this path still meets every attack. The third lays it to rest.
+
+| Question | Pages that answer it |
+|---|---|
+| Did the Folders know that I felt it? | Wren's fourth letter |
+| What did all that holding do to the four keepers? | All four keeper pages |
+| If I let go, what happens to them? | The fourth mural, or Wren's last letter |
+
+Without the page, the player has no answer and the fight goes on; the ink shrine's altar says what is still missing. At the end
+Wren, pressed into the page's last crease, speaks for the only time, and Lumi answers if Lumi is in the party. Both endings
+give the same loot and the same World Awakening. What changes is the telling: the Journal's last pages, the awakening scene,
+partner and townsfolk lines, and the Only Asked achievement. The ending is saved as `lore.end` (`'asked'`, or unset).
+
+Lumi joins at the first dusk rather than after the Guide moves in, so the light in Wren's window is with the player from the
+first night to the last scene.
+
+## Wren's cellar
+
+Wren lived in the starting cabin, and sewed its floor shut when she left. Lumi, who was her lamp, hands over the Seam Ripper on the
+first night, so the first paper trick is at home: tear the seam in the floor and find the small room under it (`BIO.cellar`).
+
+## The arcs
+
+Four partners and three townsfolk each want something, disagree about it and are changed by what the player answers
+(`src/arcs.js`, `ARCS`). A partner's arc starts after their personal quest: they say what they want, you take them there, you fall out
+and they stay behind. They wait where you left them, off your party, until you come back and answer. Neither answer is wrong, each
+leaves a different lasting effect, and a day later they say what came of it.
+
+| Who | Wants | The argument |
+|---|---|---|
+| Lumi | To be in Wren's window in case she comes back | Was the light for Wren, or for whoever is out in the dark? |
+| Snip | Revenge on the King Slime's family | The one they find is as small as Snip was in the jar |
+| Smudge | To answer the Ink Lake, which knows its old name | Nobody asks what the dog wants |
+| Ember | To become the Folio again and hold everything in place | Holding is what broke the keepers; the word was *ask* |
+| Farmer | To make Ink Moon ink grow something: it drowned their first field | The Nurse does not want it planted in town |
+| Cartographer | Somewhere the finished map is wrong | The Merchant wants them to stay |
+| Curator | Wren's letters behind glass | The Guide says letters are for reading; the Curator used to rob ruins |
+
 ## Where the pieces are
 
 | Pieces | Where | Code |
@@ -51,6 +114,7 @@ says the world doesn't need Folders anymore; it needs someone to walk it.
 | 5 letters (Wren) | Opening a chest in a ruin (brick back wall) or a buried treasure chest, in order, one per chest (`lore.ch`). Chests opened before the story existed still give one. | `loreChest(i)` from the chest code in `gameplay.js` |
 | 4 murals | Painted on the back walls of ruins and the ink shrine (`T.MURAL`); worlds with too few rooms get the rest on deep cave walls. Right-click (or tap) one to read it. | `placeMurals()`, `readMural()` |
 | 5 keepers | Defeating each boss, including The Unfolded. | `updateLore()` reads `quests` |
+| 5 dungeon pages | Beating a dungeon's boss: what the Folders used the place for, and what became of whoever was left in it. | `d_<quest>` in `LORE`, `updateLore()` |
 | 4 partners | Each partner remembers something about the Folders a little after joining you, and says it. | `updateLore()` reads `player.partners` |
 | 1 epilogue | After the World Awakening. | `isAwake()` |
 

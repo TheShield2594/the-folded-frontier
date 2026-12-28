@@ -1,7 +1,7 @@
 // Web Audio: sound effects, music sequencer and biome ambience.
 import {
   BIO,biomeAt,boss,clamp,curBio,dayF,enemies,pick,player,rainF,rand,randi,SET,state,surf,T,tileAt,W,
-  wind,worldClock,worldTime,wev,
+  wind,worldClock,worldTime,wev,layerAt,
 } from './game.js';
 
 // ================= audio =================
@@ -36,6 +36,8 @@ const STEP={
   metal:[(v,a,g)=>{tone(1300*v,1240*v,.09,'square',.02*a,0,g);noise(.03,.12*a,'bandpass',3500*v,0,4,g);},(v,a,g)=>{tone(980*v,940*v,.1,'triangle',.05*a,0,g);noise(.03,.1*a,'bandpass',2800*v,0,4,g);},(v,a,g)=>{tone(1560*v,1500*v,.07,'square',.018*a,0,g);tone(620*v,600*v,.08,'triangle',.04*a,0,g);}],
   ink:[(v,a,g)=>{noise(.12,.16*a,'lowpass',900*v,0,.8,g);tone(300*v,520*v,.06,'sine',.04*a,.02,g);},(v,a,g)=>{noise(.14,.15*a,'lowpass',750*v,0,.9,g);tone(260*v,460*v,.07,'sine',.04*a,.03,g);},(v,a,g)=>{noise(.1,.17*a,'lowpass',1000*v,0,.7,g);tone(340*v,600*v,.05,'sine',.035*a,.01,g);}],
 };
+// gel (keepers.js): a wet pull as the foot comes loose
+STEP.gel=[.9,1.05,1.2].map(k=>(v,a,g)=>{noise(.1,.13*a,'lowpass',700*v*k,0,1.4,g);tone(170*v*k,430*v*k,.09,'sine',.06*a,.03,g);});
 export const SFX={
   // one footstep on material m (vol a); a mount's hoofbeat is two quick knocks on the same material
   step:(m,a=1)=>{if(!stepVoice(.15))return;pickNo(m,STEP[m]||STEP.stone)(vr(.05),a,stepG);},
@@ -98,7 +100,7 @@ export const SFX={
 // ch is the chord root (scale degree) per bar, bp the bass rhythm and dr the drums (k kick, s snare, h hat) per bar.
 // setMusic() crossfades tracks: each one plays into its own gain under musicG, and the old one fades out while the new one fades in.
 const MSC={maj:[0,2,4,5,7,9,11],hmin:[0,2,3,5,7,8,11],phd:[0,1,4,5,7,8,10],lyd:[0,2,4,6,7,9,11]};
-const MUS={
+export const MUS={
   title:{bpm:84,root:67,sc:'maj',lead:'triangle',lv:.05,ch:[0,3,5,4,0,3,4,0],bp:'x...x...',dr:'........',arp:1,
     mel:'4-5-4-2-5---3---4-2-1-2-1-------4-5-7-5-8-7-5---4-2-5-1-0-------'},
   forest:{bpm:100,root:72,sc:'maj',lead:'triangle',lv:.045,ch:[0,5,3,4,0,5,4,0],bp:'x..x.x..',dr:'k.h.s.h.',
@@ -113,6 +115,42 @@ const MUS={
     mel:'0-2-4-6-7-6-4---3-4-5-4-6-------7-9-8-7-5-4-3-2-1-2-3-6-4-------'},
   boss:{bpm:142,root:62,sc:'hmin',lead:'square',lv:.03,ch:[0,0,5,4,0,0,5,6],bp:'x.xxx.xx',dr:'k.skk.sh',day:1,
     mel:'0.0.2.3.4-3-2-0-5.5.4.3.6-------7.7.6.5.4-5-6-4-5.4.3.2.6---4---'},
+  // each boss has its own (b_<enemy type>); The Unfolded's is the title tune turned to minor. A dungeon's is named by its lay, and the
+  // sky islands and the Pressed Deep by theirs (layerAt)
+  b_king:{bpm:138,root:60,sc:'maj',lead:'square',lv:.026,ch:[0,1,3,4,0,5,4,0],bp:'x..x..x.',dr:'k..sk.s.',boss:1,day:1,
+    mel:'0.4.7.4.2.5.9.5.4-3-2-1-0---7---0.4.7.4.9.8.7.5.4.5.6.8.7-------'},
+  b_crane:{bpm:150,root:64,sc:'hmin',lead:'triangle',lv:.05,ch:[0,3,5,4,0,3,5,4],bp:'x.xx.xx.',dr:'k.hsk.sh',boss:1,day:1,
+    mel:'7---9-8-7-5-4---3-4-5-7-6-------7---9-b-a-9-8---9-7-5-3-4---6---'},
+  b_lev:{bpm:126,root:57,sc:'phd',lead:'sawtooth',lv:.022,ch:[0,1,0,1,0,3,1,0],bp:'x.x.xxx.',dr:'k..sk..s',boss:1,day:1,
+    mel:'0---1---0-1-3-1-0---4-3-1-------7---8---4-5-4-3-1-3-1-0-0-------'},
+  b_folio:{bpm:152,root:62,sc:'phd',lead:'square',lv:.024,ch:[0,0,1,0,3,3,1,0],bp:'xx.xxx.x',dr:'k.skk.ss',boss:1,day:1,
+    mel:'7.7.8.7.5.4.5---4.4.5.4.2.1.0---7.7.8.9.a.9.8---7.5.4.2.1-0-----'},
+  b_unfolded:{bpm:132,root:67,sc:'hmin',lead:'triangle',lv:.05,ch:[0,3,5,4,0,3,4,0],bp:'x.xxx.xx',dr:'k.hsk.sh',boss:1,day:1,arp:1,
+    mel:'4-5-4-2-5---3---4-2-1-2-1-------4-5-7-5-8-7-5---4-2-5-1-0-------'},
+  b_pulper:{bpm:128,root:55,sc:'phd',lead:'square',lv:.028,ch:[0,0,3,1,5,3,1,0],bp:'x.xxx.x.',dr:'k.k.s.k.',boss:1,day:1,
+    mel:'0.0.1.0.0.0.3.1.0.0.4.3.1---1---5.5.4.5.3.3.1.3.0.1.3.1.0-------'},
+  b_mainspring:{bpm:144,root:62,sc:'hmin',lead:'square',lv:.024,ch:[0,0,3,4,0,5,3,4],bp:'x.x.x.x.',dr:'khshkhsh',boss:1,day:1,
+    mel:'0.2.0.2.4.2.4.2.5.4.5.4.6---6---7.6.7.6.9.7.9.7.8.6.5.4.4---4---'},
+  b_bookmoth:{bpm:136,root:59,sc:'hmin',lead:'triangle',lv:.045,ch:[0,3,5,4,0,3,1,0],bp:'x..xx.x.',dr:'k.s.khs.',boss:1,day:1,echo:1,
+    mel:'7-6-7-4-5---4---3-4-5-7-6---4---7-8-9-7-8---7---5-4-3-1-0-------'},
+  b_starfold:{bpm:140,root:66,sc:'lyd',lead:'sine',lv:.05,ch:[0,1,4,0,0,1,4,0],bp:'x.xx.x.x',dr:'k.hsk.hs',boss:1,day:1,arp:1,
+    mel:'7---b---a-9-8---7-8-9-b-c-------b---e---c-b-9---8-9-7-4-7-------'},
+  b_nib:{bpm:148,root:55,sc:'hmin',lead:'sawtooth',lv:.022,ch:[0,1,3,4,0,1,4,0],bp:'x..x..xx',dr:'k.hsk.ks',boss:1,day:1,
+    mel:'0..0..3-2..2..4-5-4-3-2-1---6---7..7..9-8..8..7-5-6-4-2-0-------'},
+  scrapworks:{bpm:104,root:55,sc:'hmin',lead:'square',lv:.016,ch:[0,0,3,4,0,0,4,0],bp:'x.x..x..',dr:'k..hs..h',day:1,
+    mel:'0...4...3.4.2---5...4...6-------7...4...3.2.4---1...6...0-------'},
+  tower:{bpm:96,root:67,sc:'hmin',lead:'triangle',lv:.04,ch:[0,3,0,4,5,3,4,0],bp:'x...x...',dr:'h.h.h.h.',day:1,echo:1,
+    mel:'4...2...3...5...4-3-2---1-------2...5...3...7...6-5-4---0-------'},
+  archive:{bpm:72,root:62,sc:'hmin',lead:'sine',lv:.045,ch:[0,5,3,4,0,5,4,0],bp:'x.......',dr:'........',day:1,echo:1,
+    mel:'7---5-4-2-------3---5-4-1-------0---2-4-5---4---3-2-1---0-------'},
+  observatory:{bpm:80,root:69,sc:'lyd',lead:'sine',lv:.04,ch:[0,4,1,0,5,4,1,0],bp:'x.......',dr:'........',day:1,arp:1,
+    mel:'4---8---7-------5---9---8-6-4---2---7---b---9---8-5-3---4-------'},
+  inkwell:{bpm:66,root:60,sc:'phd',lead:'sine',lv:.045,ch:[0,1,0,3,0,1,3,0],bp:'x...x...',dr:'........',day:1,echo:1,
+    mel:'0---4---5-4-1---0---3---1-------7---5---4-3-1---3---1---0-------'},
+  sky:{bpm:92,root:72,sc:'lyd',lead:'triangle',lv:.036,ch:[0,1,4,0,5,1,4,0],bp:'x..x....',dr:'....h...',arp:1,
+    mel:'4-7-8---5---4---2-4-6-8-7-------9-8-7---8---5---4-6-3-1-4-------'},
+  deep:{bpm:70,root:52,sc:'hmin',lead:'sine',lv:.045,ch:[0,0,5,4,0,3,4,0],bp:'x.......',dr:'k.......',day:1,echo:1,
+    mel:'7-------5---4---9-------8---6---7-------a---9---5-4-3---4-------'},
 };
 const mdeg=(M,d)=>{const s=MSC[M.sc],n=s.length;return M.root+12*Math.floor(d/n)+s[((d%n)+n)%n];};
 const mhz=m=>440*Math.pow(2,(m-69)/12);
@@ -124,14 +162,17 @@ function musicNote(M,r,dl,st,night){const s=r.step%64,bar=s>>3,b=s&7,ch=M.ch[bar
   if(M.bp[b]!=='.'){const f=mhz(mdeg(M,ch)-24);tone(f,f,st*1.8,'triangle',.07,dl,r.g);}
   if(b===0)for(const k of[0,2,4]){const f=mhz(mdeg(M,ch+k)-12);tone(f,f,st*8,'sine',.016*soft,dl,r.g);}
   if(M.arp){const f=mhz(mdeg(M,ch+[0,2,4,7][b%4]));tone(f,f,st*1.6,'sine',.018*soft,dl,r.g);}
-  // the boss track adds layers as the boss changes phase: an arpeggio at 50% life, then a driving bass and off-beat hats at 25%
-  const L=r.k==='boss'&&boss&&!boss.dying?boss.phase||0:0;if(L>=1){const f=mhz(mdeg(M,ch+[0,2,4,7,4,2,4,7][b]));tone(f*2,f*2,st*.9,'triangle',.014,dl,r.g);}
+  // a boss's track adds layers as the boss changes phase: an arpeggio at 50% life, then a driving bass and off-beat hats at 25%
+  const L=(M.boss||r.k==='boss')&&boss&&!boss.dying?boss.phase||0:0;if(L>=1){const f=mhz(mdeg(M,ch+[0,2,4,7,4,2,4,7][b]));tone(f*2,f*2,st*.9,'triangle',.014,dl,r.g);}
   if(L>=2){noise(.03,.05,'highpass',8000,dl+st/2,1,r.g);if(!(b&1)){const f=mhz(mdeg(M,ch)-12);tone(f,f*.98,st*1.8,'sawtooth',.018,dl,r.g);}}
   const d=M.dr[b];if(soft===1){if(d==='k')tone(120,45,.18,'sine',.16,dl,r.g);else if(d==='s')noise(.12,.1,'bandpass',1800,dl,.8,r.g);else if(d==='h')noise(.03,.05,'highpass',7000,dl,1,r.g);}}
 export function music(dt,night){if(!AC)return;const now=AC.currentTime;
   for(let i=mTr.length-1;i>=0;i--){const r=mTr[i];if(r.out&&now>r.end){r.g.disconnect();mTr.splice(i,1);continue;}
     const M=MUS[r.k],st=30/M.bpm;if(r.next<now)r.next=now+.02;while(r.next<now+.2){musicNote(M,r,r.next-now,st,night);r.next+=st;r.step++;}}}
-export function pickMusic(){if(state==='title'||state==='intro')return 'title';if(boss&&boss.act==='defeat')return null;if(boss&&!boss.dying&&enemies.includes(boss)||wev.k==='army')return 'boss';return MUS[curBio]?curBio:'forest';}
+// the layer the music follows (layerAt), once the player has been in it for a second and a half, so hopping over its edge doesn't restart a track
+let mLay=null,mLayN=null,mLayT=0;
+function musicLayer(){const l=layerAt(player.x,player.y+.9);if(l!==mLayN){mLayN=l;mLayT=worldClock;}if(l!==mLay&&Math.abs(worldClock-mLayT)>1.5)mLay=l;return mLay;}
+export function pickMusic(){if(state==='title'||state==='intro')return 'title';if(boss&&(boss.act==='defeat'||boss.act==='listen'))return null;if(boss&&!boss.dying&&enemies.includes(boss))return MUS['b_'+boss.type]?'b_'+boss.type:'boss';if(wev.k==='army')return 'boss';const l=musicLayer();return l&&MUS[l]?l:MUS[curBio]?curBio:'forest';}
 // ambience: looping noise beds (wind, water, rumble, cave air) plus one-shots (birds, crickets, drips, embers, bubbles).
 // Each layer's weight follows the biome, depth, nearby liquid and time of day, and eases toward its target so changes crossfade.
 const AMB={},AMBW={wind:0,water:0,rumble:0,cave:0,birds:0,crickets:0,drips:0,embers:0,bubbles:0},AMBT={birds:2,crickets:1,drips:3,embers:.5,bubbles:2};let ambLiq=[0,0],ambLiqT=0;

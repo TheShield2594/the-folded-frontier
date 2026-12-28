@@ -2,7 +2,8 @@
 // newer townsfolk, and the Curator's museum. All of it is saved per world in `folk`.
 import {
   addItem,angler,BIO,BIONAME,checkAch,countItem,dropItem,icon,ITEMS,NPCDEF,npcs,pick,player,quests,
-  removeItem,renderQuests,setInvDirty,SFX,stat,surf,T,toast,townLevel,visited,W,palEv,season,worldDay,FISH,
+  lore,removeItem,renderQuests,setInvDirty,SFX,stat,surf,T,toast,townLevel,visited,W,palEv,season,worldDay,FISH,
+  arcText,
 } from './game.js';
 
 // ================= folk =================
@@ -43,7 +44,7 @@ function questHTML(type){const list=SIDEQ.filter(q=>q.npc===type);if(!list.lengt
     break;}
   const done=list.filter(q=>folk.q[q.id]===2);if(done.length)h+=`<p class="hint">Done: ${done.map(q=>'✓ '+q.n).join(' · ')}</p>`;if(!h)h='<p class="hint">No favors to ask right now.</p>';return h;}
 // the NPC's side panel: what they just said, their side quests and (for the Curator) the museum
-export function folkHTML(type,line){return (line?`<div class="sideTip talk"><b>${NPCDEF[type].name}</b>${line}</div>`:'')+questHTML(type)+(type==='curator'?museumHTML():'');}
+export function folkHTML(type,line){return (line?`<div class="sideTip talk"><b>${NPCDEF[type].name}</b>${line}</div>`:'')+(arcText(type)?`<div class="sideTip quest">${arcText(type)}</div>`:'')+questHTML(type)+(type==='curator'?museumHTML():'');}
 export function sideJournal(){const act=SIDEQ.filter(q=>folk.q[q.id]===1);return act.length?'<b class="sj">Side quests</b>'+act.map(q=>`<div class="side"><i></i>${q.n} <small>(${NPCDEF[q.npc].name})</small></div>`).join(''):'';}
 
 // Memory lines: [key, who ('*' for anyone, or space-separated NPC types), when, line]. Each NPC says each
@@ -60,7 +61,16 @@ const MEMORY=[
   ['folio','nurse',()=>quests.folio,'{surprised}The *Charred Folio!* {happy}I saved some ointment for those scorch marks.'],
   ['folio','curator',()=>quests.folio,'{sad}The Charred Folio was the *oldest book* in the land. Could you bring me a page? {neutral}No? Fair.'],
   ['unfolded','*',()=>quests.unfolded,'{surprised}People say you solved the riddle of the ink shrine. The whole town is ~whispering~ about it.'],
-  ['awake','guide',()=>BIO.awake,'{surprised}The world *woke up* when The Unfolded fell. {neutral}The land has creased where one page pressed into another, and *Foilite* glints deep down. You will need an Emberite Pickaxe to cut it.'],
+  ['asked','guide curator nurse',()=>lore.end==='asked','{surprised}You *asked* it? {neutral}All those years of holding the pages down, and nobody thought to ~ask~.'],
+  ['gel','merchant guide painter',()=>!!BIO.glue&&!BIO.glue.done&&!!BIO.glue.seen,'{sad}Have you seen the meadow? The gel comes a little closer *every morning.* {neutral}They say something wearing a crown used to keep it in place.'],
+  ['healed','merchant guide farmer',()=>!!BIO.glue&&BIO.glue.done===2,'{happy}The meadow is *blooming!* {surprised}I walked all the way across and both my shoes came home with me.'],
+  ['pine','scout merchant',()=>!!BIO.pine&&!BIO.pine.done&&!!BIO.pine.seen,'{surprised}The pines in the snowfield are lying *flat,* like something ironed them. {neutral}And keep your head down when the wind picks up. It has ~feathers~ in it.'],
+  ['pine2','scout painter',()=>!!BIO.pine&&BIO.pine.done===2,'{happy}The pines are *standing* again! {neutral}I went out just to listen to the wind in them.'],
+  ['tide','angler scout',()=>!!BIO.tide&&!BIO.tide.done&&!!BIO.tide.seen,'{sad}The Ink Lake is standing up in *columns.* {surprised}I cast a line at it and the bobber went ~up~.'],
+  ['tide2','angler painter',()=>!!BIO.tide&&BIO.tide.done===2,'{happy}The lake is flat as glass. {neutral}Whatever you did down there, *thank you.* You can see the whole sky in it.'],
+  ['burn','tinkerer curator',()=>!!BIO.burn&&!BIO.burn.done&&!!BIO.burn.seen,'{sad}Something is burning far below us. {neutral}The cellar floor is *warm,* and I do not have a cellar.'],
+  ['burn2','curator nurse',()=>!!BIO.burn&&BIO.burn.done===2,'{happy}No smoke from below for days. {surprised}Somebody told me there are *flowers* down there now!'],
+  ['awake','guide',()=>BIO.awake,'{surprised}The world *woke up* when The Unfolded let go. {neutral}The land has creased where one page pressed into another, and *Foilite* glints deep down. You will need an Emberite Pickaxe to cut it.'],
   ['awake2','merchant nurse scout',()=>BIO.awake,'{sad}Since the world woke up, everything out there is ~meaner~. {happy}Do be careful. And buy *potions.*'],
   ['stag','scout farmer',()=>countItem('stag')>0,'{surprised}Was that you bounding past on a *paper stag?* {happy}Very majestic. Mind the crops.'],
   ['pet','nurse painter',()=>!!player.pet,'{happy}Oh, you brought a little friend! {surprised}Does it need a *checkup?*'],
@@ -91,7 +101,7 @@ const MEMORY=[
   ['r_obs','scout curator',()=>!!quests.folio,'{surprised}At night I see a *dome* up among the sky islands, turning like a star chart. {neutral}Folded shut, they say, with its crank sealed where only a ~bone folder~ reaches.'],
   ['r_scrap','guide merchant',()=>!!quests.king,'{neutral}Out past town there\'s an old *scrap mill*, chained shut. {happy}Since the King Slime stopped bouncing, the chain\'s gone slack. Bring a torch, and mind the ~shredders~.'],
   ['r_well','angler curator',()=>!!quests.unfolded,'{surprised}The ink by the lake shore has started to *bubble*. {neutral}There\'s a temple under there, older than the page. The folded tools you carry will all be needed.'],
-  ['r_seam','tinkerer guide',()=>!!quests.crane,'{neutral}Seen the *stitched seams* in the deep rock? Something was sewn away behind them. {happy}A seam ripper from the anvil would open them: iron and a few crane plumes.'],
+  ['r_seam','tinkerer guide',()=>!!quests.crane,'{neutral}Seen the *stitched seams* in the deep rock? Something was sewn away behind them. {happy}A seam ripper opens them. If you have lost yours, the anvil can make one from iron and rope.'],
   ['r_rip','tinkerer painter',()=>!!quests.lev,'{sad}Some caves are torn right through the page. Nothing can stand on a tear. {happy}A *golden needle* could sew it shut, gold and an ink heart and some rope.'],
   ['r_fold','curator guide',()=>!!quests.folio,'{surprised}Those *crease marks* on the cave walls? Fold the page along one and you come out at its partner. {neutral}A ~bone folder~ does it. Fossils make good ones.'],
   ['r_ice','farmer scout angler',()=>season().k==='winter','{happy}The ponds and the lake froze over. You can *walk on the ice!* {neutral}Break a hole in it if you want to fish.'],

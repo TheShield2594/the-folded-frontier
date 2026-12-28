@@ -1,16 +1,18 @@
 // Partners and their behaviour.
 import {
-  $,BADGES,breakTile,burst,canvasTex,circ,enemies,fi,fireProj,hasBadge,hasNPC,heal,hurtEnemy,INK,ink,
+  $,BADGES,breakTile,burst,canvasTex,circ,enemies,fi,fireProj,hasBadge,hasNPC,nightsSeen,heal,hurtEnemy,INK,ink,
   ITEMS,actName,actPic,makeSheet,mk,mouse,nearestEnemy,pickups,player,poly,portraitCache,quests,rr,
   scene,setInvDirty,setTint,SFX,SHEETS,spriteMesh,stat,state,T,tileAt,toast,TP,partnerSpeaker,say,
   chapterCard,moveName,palUp,playerSpeaker,renderQuests,
   playerCheer,defRig,loopClip,still,RIGS,rigPic,makeRig,rigFree,rigPlay,rigUpdate,
+  BIO,countItem,addItem,dropItem,tiles,idx,
+  palAway,arcPerk,floatText,
 } from './game.js';
 
 // ================= partners =================
 export const PARTNERS={
-  lumi:{name:'Lumi',desc:'A lantern spirit. Lights the way.',move:'Flare',moveDesc:'Stuns nearby enemies.',cd:14,fly:1,how:'Joins when the Guide moves in.',
-    hi:['{surprised}Oh! You can *see* me?','{happy}I am Lumi. I will keep the dark ~folded away~ for you.'],
+  lumi:{name:'Lumi',desc:'A lantern spirit. Lights the way.',move:'Flare',moveDesc:'Stuns nearby enemies.',cd:14,fly:1,how:'Joins on your first night.',
+    hi:['{neutral}Getting dark. Somebody ought to light the *window*...','{surprised}Oh! You can *see* me?','{happy}I am Lumi. I will keep the dark ~folded away~ for you.'],
     re:'{happy}I can see you just fine. Stick with me, Lumi.'},
   snip:{name:'Snip',desc:'A scissor crab. Snips nearby enemies.',move:'Snip Spin',moveDesc:'Whirls around you, cutting everything close.',cd:10,how:'Joins after you defeat the King Slime.',
     hi:['{angry}Snip snip! That jelly king kept me in a *jar* for ages.','{happy}I owe you one. Point me at something and I will *snip* it.'],
@@ -89,17 +91,20 @@ function unlockPartner(k,quiet){const p=player;if(p.partners.includes(k))return;
 // the recruitment moment: the new partner comes along at once, a card announces them, they hop and say hello and you answer
 function recruit(k){const d=PARTNERS[k];setPartner(k);partnerCheer(2.4);playerCheer(1.4);SFX.nice();stat('partners');chapterCard(null,d.name,d.desc,'A new friend joins');
   burst(player.x,player.y+2,['#fbf8f0','#f1c04f','#d4483b','#8fc9ec'],36,7,{grav:5,life:1.2});toast(`${d.name} joined your party! Press ${actName('partner')} to switch partners and ${actName('ability')} for ${d.move}.`,'gold');
-  say(partnerSpeaker(k),d.hi,{wait:1.5,done:()=>say(playerSpeaker(),d.re,{done:()=>partnerCheer(1)})});}
-export function syncPartners(quiet){if(hasNPC('guide'))unlockPartner('lumi',quiet);if(quests.king)unlockPartner('snip',quiet);if(quests.crane)unlockPartner('smudge',quiet);if(quests.lev)unlockPartner('ember',quiet);}
-export function setPartner(k){player.partner=k;pt.type=null;pt.cd=0;pt.act=null;pt.fxT=0;setInvDirty(true);}
-export function cyclePartner(){const p=player;if(state!=='play')return;if(!p.partners.length){toast('No partners yet. Your first one joins when the Guide moves in.');return;}const i=p.partners.indexOf(p.partner);const k=p.partners[(i+1)%p.partners.length];setPartner(k);partnerCheer(.7);toast(`${PARTNERS[k].name} is now with you.`);SFX.pick();burst(player.x-player.face,player.y+1.2,['#fbf8f0','#f1c04f'],10,3,{grav:0});}
+  say(partnerSpeaker(k),d.hi,{wait:1.5,done:()=>say(playerSpeaker(),d.re,{done:()=>{partnerCheer(1);if(k==='lumi'&&cellarShut())say(partnerSpeaker('lumi'),['{neutral}Somebody lived in this cabin before you. When she left, she sewed the floor shut and gave me *this* to look after.','{surprised}It rips seams. {happy}There is one right *there,* in the floor by the workbench. I never had the hands for it.']);}})});if(k==='lumi'&&cellarShut()&&!countItem('ripper')){const l=addItem('ripper',1);if(l)dropItem('ripper',1,player.x,player.y+1);}}
+const snipHit=()=>arcPerk('snip',1)?1.5:1;
+const cellarShut=()=>!!BIO.cellar&&tiles[idx(...BIO.cellar)]===T.SEAM;
+// Lumi comes at the first dusk (main.js), so nobody spends the first night alone
+export function syncPartners(quiet){if(nightsSeen>0||hasNPC('guide'))unlockPartner('lumi',quiet);if(quests.king)unlockPartner('snip',quiet);if(quests.crane)unlockPartner('smudge',quiet);if(quests.lev)unlockPartner('ember',quiet);}
+export function setPartner(k){if(k&&palAway(k)){toast(`${PARTNERS[k].name} has stayed behind. Go and talk to them.`);return;}player.partner=k;pt.type=null;pt.cd=0;pt.act=null;pt.fxT=0;setInvDirty(true);}
+export function cyclePartner(){const p=player;if(state!=='play')return;if(!p.partners.length){toast('No partners yet. Your first one joins when night falls.');return;}const L=p.partners.filter(q=>!palAway(q));if(!L.length){toast('Your partner has stayed behind. Go and talk to them.');return;}const k=L[(L.indexOf(p.partner)+1)%L.length];setPartner(k);partnerCheer(.7);toast(`${PARTNERS[k].name} is now with you.`);SFX.pick();burst(player.x-player.face,player.y+1.2,['#fbf8f0','#f1c04f'],10,3,{grav:0});}
 function bestPick(){let b=1;for(const s of player.inv)if(s&&ITEMS[s.id].pick)b=Math.max(b,ITEMS[s.id].pick);return b;}
 export function partnerAbility(){const p=player,k=p.partner;if(state!=='play'||p.dead)return;if(!k){toast('No partner with you yet.');return;}if(pt.cd>0){toast(`${PARTNERS[k].move} is recharging (${Math.ceil(pt.cd)}s).`);return;}
-  const bosses=['king','crane','lev','folio'].filter(q=>quests[q]).length,up=palUp(k);pt.cd=PARTNERS[k].cd*(hasBadge('quick')?.7:1);stat('pmoves');
+  const bosses=['king','crane','lev','folio'].filter(q=>quests[q]).length,up=palUp(k);pt.cd=PARTNERS[k].cd*(hasBadge('quick')?.7:1)*(arcPerk('smudge',1)?.5:1);stat('pmoves');
   if(k==='lumi'){pt.fxT=.7;burst(pt.x,pt.y,['#fff3c0','#ffe58a','#fbf8f0'],up?70:40,up?13:9,{grav:0,life:.7,bright:1});SFX.nice();for(const e of enemies){if(e.dying)continue;if(Math.hypot(e.x-pt.x,e.y+e.h/2-pt.y)<(up?13:9)){e.stun=e.d.boss?(up?1.2:.7):(up?3.5:2.2);hurtEnemy(e,10+bosses*6,e.x>pt.x?1:-1,2);}}}
   else if(k==='snip'){pt.act='spin';pt.at=up?5:3;pt.hitT=0;SFX.swing();}
   else if(k==='smudge'){const a=Math.atan2(mouse.wy-(p.y+.9),mouse.wx-p.x),pw=bestPick()+(up?1:0);let n=0;for(let s=1;s<=(up?9:6);s++){const cx=Math.floor(p.x+Math.cos(a)*s),cy=Math.floor(p.y+.9+Math.sin(a)*s);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const x=cx+dx,y=cy+dy,t=tileAt(x,y);if(t===T.AIR||TP[t].liq||t===T.CHEST||t===T.DOOR||t===T.BED||!TP[t].solid&&t!==T.TUFT&&t!==T.FLOWER&&t!==T.FLOWER2&&t!==T.BLOOM)continue;if(TP[t].pick>pw)continue;if(breakTile(x,y)){n++;stat('mined');}}}
-    pt.act='dig';pt.at=.5;pt.digA=a;burst(p.x+Math.cos(a)*2,p.y+1+Math.sin(a)*2,['#3a2a5a','#8a78b0'],20,6);if(!n){toast('Nothing here Smudge can dig.');pt.cd=1;}}
+    pt.act='dig';pt.at=.5;pt.digA=a;burst(p.x+Math.cos(a)*2,p.y+1+Math.sin(a)*2,['#3a2a5a','#8a78b0'],20,6);if(!n){toast('Nothing here Smudge can dig.');pt.cd=1;}else if(arcPerk('smudge',0)){dropItem('coin',4+Math.floor(Math.random()*9),p.x+Math.cos(a)*2,p.y+1+Math.sin(a)*2);if(Math.random()<.12){dropItem('fos_amm',1,p.x+Math.cos(a)*2,p.y+1+Math.sin(a)*2);floatText(p.x,p.y+2.4,'Found something!','nice');}}}
   else if(k==='ember'){pt.fxT=.9;heal(Math.round(p.max*(up?.75:.5)));if(up)for(const e of enemies)if(!e.dying&&Math.hypot(e.x-p.x,e.y+e.h/2-p.y-1)<6)hurtEnemy(e,16+bosses*8,e.x>p.x?1:-1,4,false,'fire');burst(p.x,p.y+1,['#ff7a2d','#ffd66b','#fbf8f0'],30,6,{grav:-2,bright:1});SFX.potion();}
 }
 export function updatePartner(dt){const p=player,k=p.partner;
@@ -107,10 +112,10 @@ export function updatePartner(dt){const p=player,k=p.partner;
   if(pt.type!==k){if(pt.rig)rigFree(pt.rig);pt.rig=makeRig('p_'+k,{},'p_'+k);pt.mesh=pt.rig.mesh;pt.mesh.position.z=.16;pt.type=k;pt.x=p.x-p.face;pt.y=p.y+1;pt.cd=Math.min(pt.cd,PARTNERS[k].cd);pt.hudKey='';}
   pt.t+=dt;pt.cd=Math.max(0,pt.cd-dt);pt.fxT=Math.max(0,(pt.fxT||0)-dt);const def=PARTNERS[k],bosses=['king','crane','lev','folio'].filter(q=>quests[q]).length;
   let tx=p.x-p.face*1.3,ty=p.y+(def.fly?1.9+Math.sin(pt.t*2.5)*.25:.62);
-  if(k==='snip'){pt.atkT-=dt;if(pt.act==='spin'){pt.at-=dt;pt.hitT-=dt;const a=pt.t*9,r=palUp('snip')?1.3:1;tx=p.x+Math.cos(a)*1.8*r;ty=p.y+1+Math.sin(a)*1.4*r;if(pt.hitT<=0){pt.hitT=.25;for(const e of enemies)if(!e.dying&&Math.hypot(e.x-p.x,e.y+e.h/2-p.y-1)<(palUp('snip')?3.6:2.8))hurtEnemy(e,10+bosses*5,e.x>p.x?1:-1,3);}if(Math.random()<dt*20)burst(pt.x,pt.y,['#fbf8f0','#d4483b'],1,2,{grav:0,life:.3});if(pt.at<=0)pt.act=null;}
-    else if(pt.target&&!pt.target.dying&&pt.atkT>0){tx=pt.target.x;ty=pt.target.y+pt.target.h/2;if(Math.hypot(pt.x-tx,pt.y-ty)<.8&&!pt.hit){pt.hit=true;hurtEnemy(pt.target,8+bosses*5,pt.x<tx?1:-1,3);SFX.swing();}}
+  if(k==='snip'){pt.atkT-=dt;if(pt.act==='spin'){pt.at-=dt;pt.hitT-=dt;const a=pt.t*9,r=palUp('snip')?1.3:1;tx=p.x+Math.cos(a)*1.8*r;ty=p.y+1+Math.sin(a)*1.4*r;if(pt.hitT<=0){pt.hitT=.25;for(const e of enemies)if(!e.dying&&Math.hypot(e.x-p.x,e.y+e.h/2-p.y-1)<(palUp('snip')?3.6:2.8))hurtEnemy(e,(10+bosses*5)*snipHit(),e.x>p.x?1:-1,3);}if(Math.random()<dt*20)burst(pt.x,pt.y,['#fbf8f0','#d4483b'],1,2,{grav:0,life:.3});if(pt.at<=0)pt.act=null;}
+    else if(pt.target&&!pt.target.dying&&pt.atkT>0){tx=pt.target.x;ty=pt.target.y+pt.target.h/2;if(Math.hypot(pt.x-tx,pt.y-ty)<.8&&!pt.hit){pt.hit=true;hurtEnemy(pt.target,(8+bosses*5)*snipHit(),pt.x<tx?1:-1,3);SFX.swing();}}
     else if(pt.atkT<=-.6){pt.target=null;pt.hit=false;let best=null,bd=5;for(const e of enemies){if(e.dying)continue;const d=Math.hypot(e.x-p.x,e.y+e.h/2-p.y-1);if(d<bd){bd=d;best=e;}}if(best){pt.target=best;pt.atkT=.45;pt.hit=false;}}}
-  if(k==='ember'){pt.atkT-=dt;if(pt.atkT<=0){pt.atkT=1.4;const e=nearestEnemy(pt.x,pt.y,10);if(e){const dx=e.x-pt.x,dy=e.y+e.h/2-pt.y,l=Math.hypot(dx,dy)||1;fireProj('fireball',pt.x,pt.y,dx/l*15,dy/l*15,12+bosses*6,{src:'magic'});}}}
+  if(k==='ember'){pt.atkT-=dt;if(pt.atkT<=0){pt.atkT=1.4;const e=nearestEnemy(pt.x,pt.y,10);if(e){const dx=e.x-pt.x,dy=e.y+e.h/2-pt.y,l=Math.hypot(dx,dy)||1;fireProj('fireball',pt.x,pt.y,dx/l*15,dy/l*15,(12+bosses*6)*(arcPerk('ember',1)?1.5:1),{src:'magic'});}}}
   if(k==='smudge'){for(const q of pickups)if(q.t<=0&&Math.hypot(q.x-p.x,q.y-p.y)<9){const dx=p.x-q.x,dy=p.y+.9-q.y,l=Math.hypot(dx,dy)||1;q.x+=dx/l*dt*9;q.y+=dy/l*dt*9;}if(pt.act==='dig'){pt.at-=dt;tx=p.x+Math.cos(pt.digA)*2;ty=p.y+1+Math.sin(pt.digA)*2;if(pt.at<=0)pt.act=null;}}
   const sp=(k==='snip'&&(pt.act||pt.atkT>0))?18:7;pt.x+=(tx-pt.x)*Math.min(1,dt*sp);pt.y+=(ty-pt.y)*Math.min(1,dt*sp);
   const face=pt.act==='spin'?(Math.sin(pt.t*9)>0?1:-1):(Math.abs(tx-pt.x)>.2?(tx>pt.x?1:-1):p.face);pt.rot+=((face>0?0:Math.PI)-pt.rot)*Math.min(1,dt*14);
